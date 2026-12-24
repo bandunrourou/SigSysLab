@@ -495,6 +495,7 @@ function drawField(canvas, series) {
 
   const X = v => P.l + (v - heat.gx0) / (heat.gx1 - heat.gx0) * pw;
   const Y = v => P.t + (heat.gy1 - v) / (heat.gy1 - heat.gy0) * ph;
+  const yAxisX = (heat.gx0 <= 0 && heat.gx1 >= 0) ? X(0) : P.l;  // 纵轴落在横轴 0.0 处
   const rx = r => Math.abs(r / (heat.gx1 - heat.gx0) * pw);   // 半径在屏幕上的横轴长度
   const ry = r => Math.abs(r / (heat.gy1 - heat.gy0) * ph);   // 半径在屏幕上的纵轴长度
 
@@ -502,24 +503,27 @@ function drawField(canvas, series) {
   ctx.font = '11px "Segoe UI", sans-serif';
   ctx.lineWidth = 1;
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-  for (let i = 0; i <= 5; i++) {
-    const v = heat.gy0 + (heat.gy1 - heat.gy0) * i / 5;
+  for (const v of intTicks(heat.gy0, heat.gy1)) {
     const yy = Y(v);
     ctx.strokeStyle = 'rgba(255,255,255,.28)';
     ctx.beginPath(); ctx.moveTo(P.l, yy); ctx.lineTo(W - P.r, yy); ctx.stroke();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.85)';
+    ctx.strokeText(v.toFixed(1), yAxisX - 8, yy);
+    ctx.lineWidth = 1;
     ctx.fillStyle = '#334155';
-    ctx.fillText(niceNum(v), P.l - 8, yy);
+    ctx.fillText(v.toFixed(1), yAxisX - 8, yy);
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  for (let i = 0; i <= 6; i++) {
-    const v = heat.gx0 + (heat.gx1 - heat.gx0) * i / 6;
+  for (const v of intTicks(heat.gx0, heat.gx1)) {
     const xx = X(v);
     ctx.strokeStyle = 'rgba(255,255,255,.28)';
     ctx.beginPath(); ctx.moveTo(xx, P.t); ctx.lineTo(xx, H - P.b); ctx.stroke();
     ctx.fillStyle = '#334155';
-    ctx.fillText(niceNum(v), xx, H - P.b + 6);
+    ctx.fillText(v.toFixed(1), xx, H - P.b + 6);
   }
-  ctx.strokeStyle = '#94a3b8';
+  ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(yAxisX, P.t); ctx.lineTo(yAxisX, H - P.b); ctx.stroke();
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
   ctx.strokeRect(P.l, P.t, pw, ph);
 
   // 叠加：虚轴 / ROC 边界 / 单位圆 / ROC 圆 / 极点 / 零点
@@ -603,15 +607,24 @@ function drawField(canvas, series) {
   ctx.fillText('场强低 → 高（log 色阶）', bx, by + bh + 2);
 }
 
-function niceNum(v) {
-  if (!isFinite(v)) return '0';
-  const a = Math.abs(v);
-  let s;
-  if (a >= 1000) s = v.toFixed(0);
-  else if (a >= 100) s = v.toFixed(1);
-  else if (a >= 1) s = v.toFixed(2);
-  else s = v.toFixed(3);
-  return s === '-0.000' || s === '-0.00' || s === '-0.0' ? s.slice(1) : s;
+/* 横纵轴统一使用整数刻度（1/2/5×10^k 自适应步长），标签固定一位小数：0.0 / 1.0 / 2.0 */
+function intTicks(lo, hi) {
+  const span = Math.max(1e-9, hi - lo);
+  let step = 1, best = Infinity;
+  for (let k = 0; k <= 12; k++) {
+    for (const m of [1, 2, 5]) {
+      const cand = m * Math.pow(10, k);
+      const cnt = span / cand;
+      if (cnt > 9) continue;
+      const score = Math.abs(cnt - 6) + k * 0.001 + (m === 2 ? 0.0002 : m === 5 ? 0.0004 : 0);
+      if (score < best) { best = score; step = cand; }
+    }
+  }
+  const first = Math.ceil(lo / step - 1e-9) * step;
+  const out = [];
+  for (let v = first; v <= hi + 1e-9; v += step) out.push(v + 0);
+  if (!out.length) out.push(Math.round((lo + hi) / 2) + 0);
+  return out;
 }
 
 function drawChart(canvas, series) {
@@ -649,31 +662,33 @@ function drawChart(canvas, series) {
 
   const X = v => P.l + (v - xmin) / (xmax - xmin) * pw;
   const Y = v => P.t + (ymax - v) / (ymax - ymin) * ph;
+  const yAxisX = (xmin <= 0 && xmax >= 0) ? X(0) : P.l;  // 纵轴落在横轴 0.0 处
 
   // 网格
   ctx.lineWidth = 1;
   ctx.font = '11px "Segoe UI", sans-serif';
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-  for (let i = 0; i <= 5; i++) {
-    const v = ymin + (ymax - ymin) * i / 5;
+  for (const v of intTicks(ymin, ymax)) {
     const yy = Y(v);
-    ctx.strokeStyle = Math.abs(v) < 1e-9 ? '#cbd5e1' : '#eef2f7';
+    ctx.strokeStyle = v === 0 ? '#cbd5e1' : '#eef2f7';
     ctx.beginPath(); ctx.moveTo(P.l, yy); ctx.lineTo(W - P.r, yy); ctx.stroke();
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText(niceNum(v), P.l - 8, yy);
+    ctx.fillText(v.toFixed(1), yAxisX - 8, yy);
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  for (let i = 0; i <= 6; i++) {
-    const v = xmin + (xmax - xmin) * i / 6;
+  for (const v of intTicks(xmin, xmax)) {
     const xx = X(v);
     ctx.strokeStyle = '#f1f5f9';
     ctx.beginPath(); ctx.moveTo(xx, P.t); ctx.lineTo(xx, H - P.b); ctx.stroke();
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText(niceNum(v), xx, H - P.b + 6);
+    ctx.fillText(v.toFixed(1), xx, H - P.b + 6);
   }
-  // 坐标轴
+  // 坐标轴：纵轴穿过横轴 0.0，横轴保留在底边
   ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(P.l, P.t); ctx.lineTo(P.l, H - P.b); ctx.lineTo(W - P.r, H - P.b); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(P.l, H - P.b); ctx.lineTo(W - P.r, H - P.b); ctx.stroke();
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(yAxisX, P.t); ctx.lineTo(yAxisX, H - P.b); ctx.stroke();
+  ctx.lineWidth = 1;
   // 零线
   if (ymin < 0 && ymax > 0) {
     ctx.strokeStyle = '#94a3b8'; ctx.setLineDash([4, 4]);
