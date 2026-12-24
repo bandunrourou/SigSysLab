@@ -1,0 +1,6 @@
+target/
+.workbuddy/
+.slidep/
+*.outlog
+*.errlog
+.DS_Store

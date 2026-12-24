@@ -1,0 +1,13 @@
+[package]
+  cjc-version = "1.0.6"
+  name = "cjsim"
+  description = "Cangjie Signals & Systems Lab - 仓颉《信号与系统》虚拟仿真实验平台"
+  version = "1.0.0"
+  target-dir = ""
+  output-type = "executable"
+  compile-option = "--static-std"
+  override-compile-option = ""
+  link-option = ""
+  package-configuration = {}
+
+[dependencies]

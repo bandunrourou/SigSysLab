@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>仓颉《信号与系统》虚拟仿真系统</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">仓颉</div>
+      <div>
+        <div class="brand-title">《信号与系统》虚拟仿真系统</div>
+        <div class="brand-sub">Cangjie Signals &amp; Systems Lab</div>
+      </div>
+    </div>
+    <span class="badge">Cangjie 1.0.6 · 内核驱动</span>
+    <div class="topbar-spacer"></div>
+    <button class="btn ghost" id="btnPath">学习路径</button>
+    <button class="btn ghost" id="btnHelp">使用帮助</button>
+    <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">正在连接仓颉引擎…</span></div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="side-label">仿真实验 · 9 个模块</div>
+      <div id="nav"></div>
+      <div class="side-note">
+        <b>系统架构</b><br>
+        数值内核、实验指导书与 HTTP 服务均由 <b>仓颉编程语言</b> 编写（cjc 1.0.6，std.net / std.math / std.fs），网页仅承担参数交互与 Canvas 绘图。波形、频谱、卷积、重建结果以及引导数据均由仓颉引擎实时生成。
+      </div>
+      <div class="uni-footer">
+        <span class="uni-logo small" role="img" aria-label="南京邮电大学校徽"></span>
+        <div class="uf-txt"><b>南京邮电大学</b><span>信号与系统虚拟仿真实验平台</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="head">
+        <div>
+          <h1 id="expTitle">实验一 · 典型信号与信号的基本运算</h1>
+          <p id="expDesc">载入中…</p>
+        </div>
+        <div style="flex:1"></div>
+        <div class="tag" id="engineTag">引擎响应：—</div>
+      </div>
+
+      <!-- 分步实验引导 -->
+      <div class="card guide-card" id="guideCard">
+        <div class="card-head">
+          <span>实验引导 · 分步操作</span>
+          <span class="sub"><span id="guideProgress">第 1 / 6 步</span></span>
+        </div>
+        <div class="card-body">
+          <div class="guide-meta">
+            <div class="gm-item"><b>实验目标</b><p id="guideGoal">载入中…</p></div>
+            <div class="gm-item"><b>预备知识</b><p id="guidePrereq"></p></div>
+            <div class="gm-item gm-formula"><b>核心公式</b><code id="guideFormula"></code></div>
+          </div>
+          <div class="guide-badges">
+            <span class="lv" id="guideLevel">难度：—</span>
+            <span class="lv" id="guideMinutes">建议时长：—</span>
+            <span class="lv" id="guideSteps">— 个引导步骤</span>
+            <span class="lv soft">引导数据由仓颉引擎下发</span>
+          </div>
+          <div class="step-strip" id="stepStrip"></div>
+          <div class="step-panel">
+            <div class="step-head"><span class="step-no" id="stepNo">01</span><span class="step-title" id="stepTitle">载入中…</span></div>
+            <div class="step-text" id="stepText"></div>
+            <div class="step-expect"><b>预期现象 / 判据</b><span id="stepExpect"></span></div>
+            <div class="step-actions">
+              <button class="btn" id="btnPrev">← 上一步</button>
+              <button class="btn primary" id="btnApply">应用此步参数</button>
+              <button class="btn" id="btnNext">下一步 →</button>
+              <span class="step-tip">应用后图表与指标由仓颉引擎即时重算</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div>
+          <div class="card">
+            <div class="card-head">实验参数 <span class="sub">拖动即时重算</span></div>
+            <div class="card-body">
+              <div class="controls" id="controls"></div>
+              <div class="btn-row">
+                <button class="btn primary" id="btnReset">恢复默认</button>
+                <button class="btn" id="btnExport">导出 JSON</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:18px">
+            <div class="card-head">实验说明 <span class="sub">讲义 / 思考题 / 误区</span></div>
+            <div class="card-body">
+              <div class="lecture">
+                <div class="doc-block"><h3>原理说明</h3><div id="note"></div></div>
+                <details class="doc-sec" open>
+                  <summary>观察提示 <span class="cnt" id="cntHints">0</span></summary>
+                  <ul class="hints" id="hints"></ul>
+                </details>
+                <details class="doc-sec">
+                  <summary>参数速查 <span class="cnt" id="cntParams">0</span></summary>
+                  <div class="param-doc" id="paramDoc"></div>
+                </details>
+                <details class="doc-sec">
+                  <summary>思考题与参考答案 <span class="cnt" id="cntQA">0</span></summary>
+                  <div class="qa-list" id="qa"></div>
+                </details>
+                <details class="doc-sec">
+                  <summary>常见误区 <span class="cnt" id="cntPit">0</span></summary>
+                  <ul class="pitfalls" id="pitfalls"></ul>
+                </details>
+                <details class="doc-sec">
+                  <summary>实验结论 / 达标判据</summary>
+                  <div class="summary" id="summary"></div>
+                </details>
+              </div>
+              <div class="arch">
+                <span>仓颉数值内核 + 指导书</span><i>→</i><span>JSON 结果</span><i>→</i><span>Canvas 绘图</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card chart-card" id="mainChartCard">
+            <div class="card-head"><span id="mainChartTitle">时域波形</span><span class="sub" id="mainChartAxes"></span></div>
+            <div class="chart-wrap"><canvas id="mainChart"></canvas></div>
+            <div class="chart-meta" id="mainLegend"></div>
+          </div>
+
+          <div class="card chart-card" id="subChartCard">
+            <div class="card-head"><span id="subChartTitle">频域 / 辅助视图</span><span class="sub" id="subChartAxes"></span></div>
+            <div class="chart-wrap"><canvas id="subChart" class="small"></canvas></div>
+            <div class="chart-meta" id="subLegend"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">量化指标 <span class="sub">由仓颉引擎计算</span></div>
+            <div class="card-body"><div class="metrics" id="metrics"></div></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- 使用帮助 / 首次进入引导 -->
+<div class="modal-mask" id="helpModal" hidden>
+  <div class="modal">
+    <div class="modal-head"><b>使用帮助 · 三步上手</b><button class="modal-x" id="btnCloseHelp">×</button></div>
+    <div class="modal-body">
+      <p class="lead">本系统把《信号与系统》的 9 个核心知识点做成了可交互仿真。所有波形、频谱、指标和实验引导都由 <b>仓颉编程语言</b> 编写的内核实时计算，网页只负责呈现。</p>
+      <div class="howto">
+        <div><span class="n">1</span><div><b>选实验</b><p>左侧导航共 9 个实验；点「学习路径」可按难度与预备知识查看推荐顺序。</p></div></div>
+        <div><span class="n">2</span><div><b>跟引导</b><p>顶部「实验引导」给出实验目标、核心公式与分步操作。点「应用此步参数」或「下一步」，参数面板会自动设置，图表与指标即时重算；对照「预期现象」判断是否做对。</p></div></div>
+        <div><span class="n">3</span><div><b>看说明</b><p>左下「实验说明」含原理讲义、观察提示、参数速查、思考题（点击展开答案）、常见误区与达标判据。拖动滑块做自由探索，最后可「导出 JSON」存档。</p></div></div>
+      </div>
+      <div class="help-note">提示：每次拖动滑块都会重新请求仓颉引擎；切换实验会重置为默认参数。若状态显示「引擎未连接」，请在项目目录执行 <code>cjpm build -o cjsim</code> 后运行 <code>./target/release/bin/cjsim.exe serve 8770</code>。</div>
+    </div>
+    <div class="modal-foot">
+      <label class="chk"><input type="checkbox" id="chkNoMore"> 不再自动显示</label>
+      <div style="flex:1"></div>
+      <span class="uni-credit">南京邮电大学 · 《信号与系统》虚拟仿真系统</span>
+      <button class="btn primary" id="btnStart">开始实验</button>
+    </div>
+  </div>
+</div>
+
+<!-- 学习路径 -->
+<div class="modal-mask" id="pathModal" hidden>
+  <div class="modal wide">
+    <div class="modal-head"><b>学习路径 · 9 个实验导览</b><button class="modal-x" id="btnClosePath">×</button></div>
+    <div class="modal-body"><p class="lead" id="pathLead">载入仓颉引擎下发的实验指导书目录…</p><div id="pathList" class="path-list"></div></div>
+    <div class="modal-foot"><span class="uni-credit">南京邮电大学 · 《信号与系统》虚拟仿真系统</span><div style="flex:1"></div><button class="btn" id="btnClosePath2">关闭</button></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
