@@ -1,5 +1,7 @@
 # 信号与系统虚拟仿真实验平台
 
+> **最新发布：[v1.0.0 Release](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.0)** · [下载 Windows x64 绿色包（zip）](https://github.com/bandunrourou/SigSysLab/releases/download/v1.0.0/SigSysLab-v1.0.0-win64.zip) · [GitCode 镜像 Release](https://gitcode.com/bandun/SigSysLab/releases/tag/v1.0.0)
+
 基于 **仓颉编程语言（Cangjie 1.0.6）** 实现的信号与系统交互式仿真教学平台。数值内核、HTTP 服务与实验调度全部由仓颉编写，浏览器端只负责 Canvas 绘图与交互：无第三方前端框架、无数据库、无 CDN、无外部图片文件。
 
 | 项目   | 数值                                                     |
