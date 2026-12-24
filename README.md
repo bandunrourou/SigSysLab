@@ -9,7 +9,7 @@
 | 内核自检 | 25 项，全部通过                                              |
 | 前端资源 | `index.html` / `style.css` / `app.js` 已 Base64 内嵌进 exe |
 | 校徽   | CSS `data:image/png;base64` 内嵌，运行时不读图片文件               |
-| 实验报告 | 9 份独立 docx 示例 + `实验报告合集.zip`，共 63 张内嵌实拍截图              |
+| 实验报告 | `reports/` 下 9 份独立 docx 示例，共 63 张内嵌实拍截图                   |
 
 ---
 
@@ -106,13 +106,12 @@ flowchart LR
 │   └── njupt_logo.png        校徽源图（CSS 使用其 base64 版本）
 ├── dist/信号与系统虚拟仿真实验平台/   绿色发布包
 ├── target/release/bin/cjsim.exe      构建产物
-├── 实验一.docx ~ 实验九.docx           9 份独立实验报告示例（统一模板）
-├── 实验报告合集.zip                  9 份报告打包合集 + 目录说明
+├── reports/                         9 份独立实验报告示例（统一模板）与目录说明
 ├── report_assets/exp1/               实验一初版报告截图与采集脚本
 └── output/
     ├── 实验报告合集/                 9 份报告归档副本
     ├── exp1_report_20261224/         实验一初版报告中间稿
-    └── exp_reports_2_9/              实验一~九统一报告中间稿、截图与可复现脚本
+    └── exp_reports/                  实验一~九统一报告中间稿、截图与可复现脚本
 ```
 
 ---
@@ -193,10 +192,9 @@ URL 末尾加 `&help=0` 可跳过首次欢迎弹窗，便于演示与截图。
 
 ---
 
-
 ## 八、实验报告示例与合集
 
-工作区根目录提供 **实验一.docx ~ 实验九.docx** 共 9 份独立实验报告示例，并打包为 **`实验报告合集.zip`**（含 9 份 docx 与一份目录说明）；同一批 docx 也归档在 `output/实验报告合集/`。
+`reports/` 目录提供 **实验一.docx ~ 实验九.docx** 共 9 份独立实验报告示例与 `合集目录与填写说明.txt`；同一批 docx 也归档在 `output/实验报告合集/`。
 
 | 文件 | 实验 | 引导步骤 / 内嵌截图 | 核心定量核对举例 |
 | -- | -- | -- | -- |
@@ -214,7 +212,7 @@ URL 末尾加 `&help=0` 可跳过首次欢迎弹窗，便于演示与截图。
 
 报告中的波形、参数与指标均来自 `/api?exp=<exp>&<preset>` 的真实响应，未作人工改写。封面与基本信息表中的姓名、学号、班级、实验日期、指导教师保留【待填】占位，提交时补充即可。
 
-复现脚本与中间稿位于 `output/exp_reports_2_9/`：`sources/guides.json`（引导书与各步实测指标）、`sources/report_content.py`（逐实验领域内容）、`sources/capture_all.mjs` 与 `capture_signal.mjs`（无头 Edge + CDP 截图）、`sources/render_reports.py`（统一渲染 Markdown/HTML）、`stage1/` 与 `stage2/`。HTML 转 docx 时需用 `--trust-root sources/images` 放行截图目录，以保证图片全部内嵌。
+复现脚本与中间稿位于 `output/exp_reports/`：`sources/guides.json`（引导书与各步实测指标）、`sources/report_content.py`（逐实验领域内容）、`sources/capture_all.mjs` 与 `capture_signal.mjs`（无头 Edge + CDP 截图）、`sources/render_reports.py`（统一渲染 Markdown/HTML）、`stage1/` 与 `stage2/`。HTML 转 docx 时需用 `--trust-root sources/images` 放行截图目录，以保证图片全部内嵌。
 
 ---
 
@@ -249,7 +247,7 @@ URL 末尾加 `&help=0` 可跳过首次欢迎弹窗，便于演示与截图。
 3. 服务是单进程、默认端口 8770；`serve` 的第二个参数为端口，第三个参数为可选的外部静态目录。
 4. `web/njupt_logo.png` 仅作为校徽源图保留，页面通过 CSS base64 引用，运行时不读取该文件。
 5. **坐标系统一约定**：`web/app.js` 的 `intTicks(lo, hi)` 统一生成横/纵轴整数刻度，标签一律固定一位小数（`0.0`、`1.0`、`2.0`）；纵轴置于横轴 `0.0` 处（横轴不含 0 时回退到左边界）。改动绘图逻辑后须同步重生成 `src/web_assets.cj` 并重编译发布版 exe。
-6. **报告与引擎同步**：实验报告的指标与截图取自发布版服务；若改动实验内核或前端坐标/界面，需用 `output/exp_reports_2_9/sources/` 下的脚本重新采集截图、重渲染并重新转换 9 份 docx 与合集 zip。
+6. **报告与引擎同步**：实验报告的指标与截图取自发布版服务；若改动实验内核或前端坐标/界面，需用 `output/exp_reports/sources/` 下的脚本重新采集截图、重渲染并重新转换 `reports/` 中的 9 份 docx。
 
 ---
 
