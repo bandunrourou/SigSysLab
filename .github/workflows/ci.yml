@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: 仓库一致性校验（Linux）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 校验内嵌前端资源、9 份报告与发布包
+        run: python scripts/verify_repo.py
+
+  selftest:
+    name: 仓颉内核数值自检（Windows）
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 运行 selftest 与 experiments
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path dist -Recurse -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { Write-Error "dist/ 下未找到主程序"; exit 1 }
+          Write-Host "exe: $($exe.FullName)"
+
+          $out = & $exe.FullName selftest 2>&1 | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { Write-Error "selftest 退出码 $LASTEXITCODE"; exit 1 }
+          if ($out -notmatch "25") { Write-Error "selftest 输出中未见 25 项通过"; exit 1 }
+
+          $exps = @(& $exe.FullName experiments 2>&1)
+          Write-Host "experiments: $($exps.Count) 项 -> $($exps -join ', ')"
+          if ($exps.Count -ne 9) { Write-Error "experiments 应返回 9 个实验，实际 $($exps.Count)"; exit 1 }
