@@ -106,12 +106,8 @@ flowchart LR
 │   └── njupt_logo.png        校徽源图（CSS 使用其 base64 版本）
 ├── dist/信号与系统虚拟仿真实验平台/   绿色发布包
 ├── target/release/bin/cjsim.exe      构建产物
-├── reports/                         9 份独立实验报告示例（统一模板）与目录说明
-├── report_assets/exp1/               实验一初版报告截图与采集脚本
-└── output/
-    ├── 实验报告合集/                 9 份报告归档副本
-    ├── exp1_report_20261224/         实验一初版报告中间稿
-    └── exp_reports/                  实验一~九统一报告中间稿、截图与可复现脚本
+└── reports/                         9 份独立实验报告示例（统一模板）与目录说明
+
 ```
 
 ---
@@ -211,8 +207,6 @@ URL 末尾加 `&help=0` 可跳过首次欢迎弹窗，便于演示与截图。
 每份报告采用完全统一的模板：封面、自动目录、实验基本信息、实验介绍（背景/目的/环境/任务）、知识点讲解与 Word 原生可编辑公式、逐步骤操作与真实截图、量化指标汇总与理论核对、规律与误差来源分析、思考题详解、常见误区与排错表、结论心得、参数速查表与截图索引。全部 **63 张截图**均取自运行中的仓颉引擎页面，包含当前引导步骤、参数面板、波形与指标卡片，已 100% 内嵌（0 跳过、0 警告）；9 份 HTML 质量门禁均为 100 分。
 
 报告中的波形、参数与指标均来自 `/api?exp=<exp>&<preset>` 的真实响应，未作人工改写。封面与基本信息表中的姓名、学号、班级、实验日期、指导教师保留【待填】占位，提交时补充即可。
-
-复现脚本与中间稿位于 `output/exp_reports/`：`sources/guides.json`（引导书与各步实测指标）、`sources/report_content.py`（逐实验领域内容）、`sources/capture_all.mjs` 与 `capture_signal.mjs`（无头 Edge + CDP 截图）、`sources/render_reports.py`（统一渲染 Markdown/HTML）、`stage1/` 与 `stage2/`。HTML 转 docx 时需用 `--trust-root sources/images` 放行截图目录，以保证图片全部内嵌。
 
 ---
 
