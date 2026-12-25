@@ -1,6 +1,6 @@
 # 信号与系统虚拟仿真实验平台
 
-> **最新发布：[v1.0.0 Release](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.0)** · [下载 Windows x64 绿色包（zip）](https://github.com/bandunrourou/SigSysLab/releases/download/v1.0.0/SigSysLab-v1.0.0-win64.zip) · [GitCode 镜像 Release](https://gitcode.com/bandun/SigSysLab/releases/tag/v1.0.0)
+> **最新发布：[v1.0.0 Release](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.0)** · [下载 Windows x64 绿色包（zip）](https://github.com/bandunrourou/SigSysLab/releases/download/v1.0.0/SigSysLab-v1.0.0-win64.zip) · [GitCode 镜像 Release](https://gitcode.com/bandun/SigSysLab/releases/v1.0.0)
 
 ![信号与系统虚拟仿真实验平台预览](docs/social_preview.png)
 
