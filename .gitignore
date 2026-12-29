@@ -10,3 +10,7 @@ target/
 tools/_perf.json
 tools/shots/
 __pycache__/
+
+src/*.dll
+tools/_extracted/
+
