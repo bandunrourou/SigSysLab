@@ -1,5 +1,5 @@
-## web/ 目录按字节存储：CI 会逐字节比对 src/web_assets.cj 内嵌的 Base64 与 web/ 源文件，
-## 任何平台相关的 CRLF 转换都会让这层校验失效，因此对前端资源关闭 git 的文本归一化。
-web/* -text
-## 启动脚本必须是纯 ASCII + CRLF，同样按字节保存
+## 前端资源统一以 LF 入库：CI 会把内嵌 Base64 与 web/ 源文件逐字节（换行按 LF 归一）比对，
+## 统一 eol=lf 可以让 Windows 与 Linux 检出得到同一份字节，避免 CRLF 混入造成校验抖动。
+web/* text eol=lf
+## 启动脚本必须是纯 ASCII + CRLF，按字节保存，不做换行转换
 *.bat -text

@@ -26,7 +26,10 @@ $sb = New-Object System.Text.StringBuilder
 
 $map = @()
 foreach ($f in $files) {
-  $bytes = [IO.File]::ReadAllBytes($f.FullName)
+  # 统一按 LF 入库：同一份资源在 Windows/Linux 检出后换行不同，只有归一化才能保证内嵌字节稳定
+  $raw = [IO.File]::ReadAllBytes($f.FullName)
+  $text = [Text.Encoding]::UTF8.GetString($raw)
+  $bytes = [Text.Encoding]::UTF8.GetBytes(($text -replace "`r`n", "`n"))
   $b64 = [Convert]::ToBase64String($bytes)
   $const = 'ASSET_' + ($f.Name.ToUpper() -replace '[^A-Z0-9]', '_')
   [void]$sb.AppendLine('public let ' + $const + ': String =')

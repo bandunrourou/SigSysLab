@@ -2,7 +2,8 @@
 """SigSysLab 仓库一致性校验（本地与 CI 共用，仅依赖 Python 标准库）。
 
 校验三件事：
-1. src/web_assets.cj 内嵌的 index.html / style.css / app.js 与 web/ 源文件逐字节一致；
+1. src/web_assets.cj 内嵌的 index.html / style.css / app.js 与 web/ 源文件内容一致
+   （比较前把 CRLF 统一成 LF，避免不同平台检出时的换行差异被误判为内容差异）；
 2. reports/ 下 9 份 docx 均为完整 OOXML 包，且内嵌媒体数量不少于预期截图数；
 3. dist/ 发布包含主程序、两个仓颉运行时 DLL 与纯 ASCII + CRLF 的 启动.bat。
 
@@ -52,8 +53,13 @@ def fail(msg: str) -> None:
     print(f"[FAIL] {msg}")
 
 
+def to_lf(data: bytes) -> bytes:
+    """把 CRLF 统一成 LF：仓库在 Windows/Linux 间检出时换行会不同，但内容相同。"""
+    return data.replace(b"\r\n", b"\n")
+
+
 def check_embedded_assets(root: Path) -> None:
-    """web_assets.cj 里的 Base64 常量必须与 web/ 源文件逐字节一致。"""
+    """web_assets.cj 里的 Base64 常量必须与 web/ 源文件内容一致（忽略换行风格）。"""
     src_path = root / "src" / "web_assets.cj"
     if not src_path.exists():
         fail(f"缺少 {src_path}")
@@ -80,8 +86,9 @@ def check_embedded_assets(root: Path) -> None:
             fail(f"缺少 {rel}")
             continue
         local = local_path.read_bytes()
-        if embedded == local:
-            ok(f"{rel} 与内嵌常量一致（{len(local)} 字节，sha256 {hashlib.sha256(local).hexdigest()[:12]}）")
+        if to_lf(embedded) == to_lf(local):
+            note = "" if embedded == local else "（换行已按 LF 归一后比较）"
+            ok(f"{rel} 与内嵌常量一致（{len(local)} 字节，sha256 {hashlib.sha256(local).hexdigest()[:12]}）{note}")
         else:
             fail(f"{rel} 与内嵌常量不一致（内嵌 {len(embedded)} 字节 / 源文件 {len(local)} 字节）")
 
