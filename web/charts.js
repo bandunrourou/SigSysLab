@@ -554,9 +554,13 @@
 
   function drawCartesian(st, env) {
     var ctx = env.ctx, W = env.W, H = env.H;
+    /* 卡片被压矮时（指标卡 + 提示条挤占高度）按可用高度收紧留白：
+       原来固定留白 56px，绘图区不足 30px 就整块空白，极点散点图会凭空消失 */
     var pad = { l: 56, r: 18, t: 16, b: 40 };
+    if (H < 150) pad = { l: 44, r: 12, t: 9, b: 24 };
+    if (H < 108) pad = { l: 38, r: 8, t: 6, b: 18 };
     var pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
-    if (pw < 40 || ph < 30) return;
+    if (pw < 24 || ph < 12) return;
 
     // dB 模式：频谱幅度 → 20lg|X|
     if (st.cfg.dbable) {
@@ -726,17 +730,19 @@
     });
     ctx.restore();
 
-    // 轴名
-    ctx.font = '11.5px ' + FONT;
-    ctx.fillStyle = '#7a8aa3';
-    ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
-    ctx.fillText(st.cfg.xlabel || '', W - pad.r - 2, H - 6);
-    ctx.save();
-    ctx.translate(13, H - pad.b - 6);
-    ctx.rotate(-Math.PI / 2);
-    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText(st.cfg.ylabel || '', 0, 0);
-    ctx.restore();
+    // 轴名（矮卡片上省掉，避免与刻度叠在一起）
+    if (H >= 120) {
+      ctx.font = '11.5px ' + FONT;
+      ctx.fillStyle = '#7a8aa3';
+      ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+      ctx.fillText(st.cfg.xlabel || '', W - pad.r - 2, H - 6);
+      ctx.save();
+      ctx.translate(13, H - pad.b - 6);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      ctx.fillText(st.cfg.ylabel || '', 0, 0);
+      ctx.restore();
+    }
 
     st.geo = {
       kind: 'cart', pad: pad, W: W, H: H, pw: pw, ph: ph,
