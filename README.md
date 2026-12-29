@@ -113,6 +113,8 @@ cd D:\wbSpace\SigSysLab
 
 每个实验都有 **实验讲义**（目标 / 预备知识 / 核心公式 / 原理解读 / 观察提示 / 结论判据 / 常见误区 / 参数速查 / 思考题）与 **仿真台**（参数面板 + 主图 + 子图 + 量化指标 + 内核观察提示 + 分步引导）。
 
+配套 **13 页幻灯片教程**：`docs/SigSysLab 使用教程.pptx` —— 从绿色包解压启动走到「选实验 → 读讲义 → 进仿真台 → 应用参数 → 核对完成」，含三个视图分工、引导按钮用法、实验四吉布斯五步示范、图上六种操作与教学部署常见问题，可直接投屏讲解。
+
 <p align="center">
   <img src="docs/shot-sim.png" alt="仿真台：实验 04，K=40，显示周期数=5" width="900">
 </p>
@@ -168,7 +170,7 @@ SigSysLab/
 │  └─ cdp_smoke.ps1         前端冒烟测试（控制台报错、关键 DOM）
 ├─ scripts/                 仓库校验：verify_repo.py、社交预览生成
 ├─ dist/                    绿色发布包（exe + 运行时 DLL + 启动.bat）
-├─ docs/                    预览图与界面截图
+├─ docs/                    预览图、界面截图与《SigSysLab 使用教程.pptx》
 ├─ reports/                 9 份实验报告（docx，含运行截图）
 ├─ run.ps1 / run.cmd        一键运行
 └─ cjpm.toml                仓颉工程定义（version 0.0.6，cjc 1.0.6）
