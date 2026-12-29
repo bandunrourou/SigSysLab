@@ -259,6 +259,7 @@ GitHub Actions（`.github/workflows/ci.yml`）在 Linux 上跑仓库校验，在
 - **`tools/gen_labs.js` 会覆盖手改内容**：`web/labs.js` 早期由旧快照生成，现已手工维护，重跑该脚本前请先确认。
 - **前端改动后缓存**：`web/sw.js` 的 `CACHE` 名（当前 `sigsyslab-shell-v4`）需随发布递增，否则老用户可能拿到旧壳。
 - **编码约定**：`run.ps1` 必须 UTF-8 with BOM；`启动.bat` 必须纯 ASCII + CRLF（避免 cmd 代码页乱码）。
+- **字节一致**：`.gitattributes` 把 `web/` 与 `*.bat` 设为 `-text`（不做换行归一化），否则 Linux 检出时 CRLF 会被改写，`scripts/verify_repo.py` 的「内嵌 Base64 与源文件逐字节一致」校验就会失败。改完前端请重跑 `tools/build_assets.ps1`。
 
 <a id="license"></a>
 

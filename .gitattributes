@@ -1,1 +1,5 @@
+## web/ 目录按字节存储：CI 会逐字节比对 src/web_assets.cj 内嵌的 Base64 与 web/ 源文件，
+## 任何平台相关的 CRLF 转换都会让这层校验失效，因此对前端资源关闭 git 的文本归一化。
+web/* -text
+## 启动脚本必须是纯 ASCII + CRLF，同样按字节保存
 *.bat -text
