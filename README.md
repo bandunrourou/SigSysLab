@@ -13,7 +13,7 @@
 > **最新版本 [v1.0.6 Release](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.6)** ·
 > [下载 Windows x64 绿色包（zip，2.4 MB）](https://github.com/bandunrourou/SigSysLab/releases/download/v1.0.6/SigSysLab-v1.0.6-win64.zip) ·
 > [GitCode 镜像 Release](https://gitcode.com/bandun/SigSysLab/releases/v1.0.6) ·
-> SHA-256 `78545f3736de25083c60c41bf19cfe92cb6824b26f888b0b76d2730488e5ca62`
+> SHA-256 `f8a50b184631ff4788474570f14f99a72e9052096b7d29aab4cf752a122db770`
 
 <p align="center">
   <img src="docs/shot-home.png" alt="SigSysLab 总览页" width="960">
