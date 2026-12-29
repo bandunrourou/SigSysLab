@@ -4,3 +4,9 @@ target/
 *.outlog
 *.errlog
 .DS_Store
+
+# 本地打包产物与临时文件
+/SigSysLab-v*.zip
+tools/_perf.json
+tools/shots/
+__pycache__/

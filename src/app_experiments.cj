@@ -220,18 +220,34 @@ public func expFourier(p: Params): SimResult {
 public func expGibbs(p: Params): SimResult {
     var r = SimResult()
     r.title = "实验四 · 傅里叶级数与吉布斯现象"
-    let n = 512
+    let per = 512
+    let periods = clampInt(pInt(p, "periods", 2), 1, 10)
+    let n = per * periods
     let kmax = clampInt(pInt(p, "K", 7), 1, 60)
     let wave = pStr(p, "wave", "square")
-    let t = linspace(n, 1.0 / Float64(n), 0.0)
+    let t = linspace(n, 1.0 / Float64(per), 0.0)
     var sp = SigParam()
     sp.kind = wave
     sp.freq = 1.0
     sp.amp = 1.0
     sp.duty = clampF(pNum(p, "duty", 0.5), 0.1, 0.9)
     let ideal = genSignal(sp, t)
-    let coeffs = fsCoefficients(ideal, kmax)
-    let syn = fsSynthesize(coeffs, n, 0.0)
+    // 用第一个周期的采样做数值积分求 C_k（周期 = 1 s，每周期 per 点）
+    let one = Array<Float64>(per, repeat: 0.0)
+    var s: Int64 = 0
+    while (s < per) {
+        one[s] = ideal[s]
+        s += 1
+    }
+    let coeffs = fsCoefficients(one, kmax)
+    // 先合成一个周期（512 点，快），再按周期平铺到 P 个周期——谐波都是整数倍频，平铺与原式完全等价
+    let synOne = fsSynthesize(coeffs, per, 0.0)
+    let syn = Array<Float64>(n, repeat: 0.0)
+    var j: Int64 = 0
+    while (j < n) {
+        syn[j] = synOne[j % per]
+        j += 1
+    }
     // 谐波幅度谱（stem）
     let hx = Array<Float64>(kmax, repeat: 0.0)
     let hy = Array<Float64>(kmax, repeat: 0.0)
@@ -242,9 +258,10 @@ public func expGibbs(p: Params): SimResult {
         i += 1
     }
     var overshoot = 0.0
+    let idealPeak = maxAbs(ideal)
     i = 0
     while (i < n) {
-        let d = syn[i] - maxAbs(ideal)
+        let d = syn[i] - idealPeak
         if (d > overshoot) { overshoot = d }
         i += 1
     }

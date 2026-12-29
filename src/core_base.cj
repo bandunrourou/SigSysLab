@@ -164,6 +164,81 @@ public func fmtNum(x: Float64): String {
     return "${x}"
 }
 
+// 大数组专用：直接往字节缓冲里写定点 5 位小数（去尾随 0），不做字符串插值
+public func putNum(buf: Array<Byte>, start: Int64, x: Float64): Int64 {
+    var k = start
+    if (x != x) {
+        buf[k] = 48
+        return k + 1
+    }
+    if (x > 1.0e15 || x < -1.0e15) {
+        if (x < 0.0) { buf[k] = 45; k += 1 }
+        buf[k] = 49; k += 1
+        buf[k] = 101; k += 1
+        buf[k] = 49; k += 1
+        buf[k] = 53; k += 1
+        return k
+    }
+    let neg = x < 0.0
+    let v = if (neg) { -x } else { x }
+    let scaled = Int64(v * 1000000.0 + 0.5)
+    if (scaled == 0) {
+        buf[k] = 48
+        return k + 1
+    }
+    if (neg) {
+        buf[k] = 45
+        k += 1
+    }
+    let ip = scaled / 1000000
+    let fp = scaled % 1000000
+    if (ip == 0) {
+        buf[k] = 48
+        k += 1
+    } else {
+        // 整数部分反序写入临时区再倒出
+        let tmp = Array<Byte>(20, repeat: 48)
+        var tl: Int64 = 0
+        var ipv = ip
+        while (ipv > 0) {
+            tmp[tl] = UInt8(48 + ipv % 10)
+            tl += 1
+            ipv = ipv / 10
+        }
+        var fi = tl - 1
+        while (fi >= 0) {
+            buf[k] = tmp[fi]
+            k += 1
+            fi -= 1
+        }
+    }
+    if (fp > 0) {
+        let frac = Array<Byte>(6, repeat: 48)
+        var fv = fp
+        var d: Int64 = 5
+        while (d >= 0) {
+            frac[d] = UInt8(48 + fv % 10)
+            fv = fv / 10
+            d -= 1
+        }
+        var last: Int64 = 5
+        while (last >= 0 && frac[last] == 48) {
+            last -= 1
+        }
+        if (last >= 0) {
+            buf[k] = 46
+            k += 1
+            var q: Int64 = 0
+            while (q <= last) {
+                buf[k] = frac[q]
+                k += 1
+                q += 1
+            }
+        }
+    }
+    return k
+}
+
 public func jsonEscape(s: String): String {
     let out = Array<Byte>(s.size * 6 + 8, repeat: 0)
     var k: Int64 = 0
@@ -192,16 +267,23 @@ public func jsonEscape(s: String): String {
 }
 
 public func jsonArray(a: Array<Float64>): String {
-    var sb = StringBuilder()
-    sb.append("[")
+    // 每个数最多 20 字节（含符号与小数点），一次性开够缓冲，避免逐个数拼接字符串
+    let buf = Array<Byte>(a.size * 24 + 8, repeat: 0)
+    var k: Int64 = 0
+    buf[k] = 91
+    k += 1
     var i: Int64 = 0
     while (i < a.size) {
-        if (i > 0) { sb.append(",") }
-        sb.append(fmtNum(a[i]))
+        if (i > 0) {
+            buf[k] = 44
+            k += 1
+        }
+        k = putNum(buf, k, a[i])
         i += 1
     }
-    sb.append("]")
-    return sb.toString()
+    buf[k] = 93
+    k += 1
+    return String.fromUtf8(buf[0..k])
 }
 
 public func jsonStringArray(a: ArrayList<String>): String {
@@ -218,3 +300,4 @@ public func jsonStringArray(a: ArrayList<String>): String {
     sb.append("]")
     return sb.toString()
 }
+

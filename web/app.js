@@ -1,794 +1,1064 @@
-/* 仓颉《信号与系统》虚拟仿真系统 —— 前端可视化层
- * 所有数据来自仓颉引擎 /api，本文件只做参数交互与 Canvas 绘图。 */
+/* =============================================================================
+ * SigSysLab · app.js —— 交互层：视图切换、参数控件、接口调用、引导流程
+ * 后端：仓颉内核 HTTP 服务  GET /api?exp=<key>&<参数...>
+ * 数据：{ title, xlabel, ylabel, xlabel2, ylabel2, note, series[], metrics[], hints[], guide{} }
+ * ============================================================================= */
+(function () {
+  'use strict';
 
-const API = location.protocol === 'file:' ? 'http://127.0.0.1:8770' : '';
+  var LABS = window.LABS || [];
+  var STAGES = window.STAGES || [];
+  var STORE_KEY = 'sigsyslab.progress.v1';
 
-const SIG_OPTIONS = [
-  ['sine', '正弦波'], ['cosine', '余弦波'], ['square', '方波'], ['triangle', '三角波'],
-  ['saw', '锯齿波'], ['pulse', '矩形脉冲'], ['sinc', 'Sa(t) / sinc'], ['expdecay', '指数衰减'],
-  ['chirp', '线性调频 chirp'], ['noise', '白噪声'], ['step', '阶跃信号'],
-  ['impulse', '冲激信号'], ['am', '调幅波']
-];
-const WIN_OPTIONS = [['rect', '矩形窗'], ['hann', 'Hann 窗'], ['hamming', 'Hamming 窗'],
-  ['blackman', 'Blackman 窗'], ['bartlett', 'Bartlett 窗']];
-const SELECT_N = [['256', '256'], ['512', '512'], ['1024', '1024'], ['2048', '2048']];
-
-const EXPS = [
-  {
-    key: 'signal', num: '01', name: '典型信号与基本运算',
-    desc: '观察正弦、方波、脉冲、sinc、chirp 等典型信号，以及尺度、时移、反转、微积分、叠加与相乘运算',
-    ctl: [
-      { k: 'kind', label: '信号类型', type: 'select', options: SIG_OPTIONS, def: 'sine' },
-      { k: 'op', label: '信号运算', type: 'select', def: 'gen', options: [
-        ['gen', '仅显示原信号'], ['scale', '尺度变换 x(at+b)'], ['shift', '时移 x(t-t0)'],
-        ['reverse', '时间反转 x(-t)'], ['diff', '数值微分'], ['integral', '数值积分'],
-        ['add', '叠加第二正弦'], ['am', '与调制信号相乘']] },
-      { k: 'freq', label: '频率 f (Hz)', type: 'range', min: 0.5, max: 20, step: 0.5, def: 2 },
-      { k: 'amp', label: '幅度 A', type: 'range', min: 0.1, max: 2, step: 0.1, def: 1 },
-      { k: 'duty', label: '占空比 / 调制度', type: 'range', min: 0.1, max: 0.9, step: 0.05, def: 0.5 },
-      { k: 'a', label: '尺度因子 a', type: 'range', min: 0.25, max: 4, step: 0.25, def: 2 },
-      { k: 'shift', label: '时移 t0 (s)', type: 'range', min: -1, max: 1, step: 0.05, def: 0.25 },
-      { k: 'f2', label: '第二频率 f2 (Hz)', type: 'range', min: 1, max: 30, step: 1, def: 7 },
-      { k: 'mix', label: '第二分量幅度', type: 'range', min: 0, max: 1, step: 0.1, def: 0.5 },
-      { k: 'dur', label: '观测时长 (s)', type: 'range', min: 0.5, max: 4, step: 0.5, def: 2 },
-      { k: 'n', label: '采样点数', type: 'select', options: SELECT_N, def: '512' }
-    ]
-  },
-  {
-    key: 'convolution', num: '02', name: '卷积与 LTI 系统响应',
-    desc: '翻转—平移—相乘—求和：理解卷积积分/卷积和，以及差分方程描述的 LTI 系统',
-    ctl: [
-      { k: 'xk', label: '输入信号 x[n]', type: 'select', options: SIG_OPTIONS, def: 'pulse' },
-      { k: 'hk', label: '冲激响应 h[n]', type: 'select', options: SIG_OPTIONS, def: 'expdecay' },
-      { k: 'mode', label: '卷积模式', type: 'select', def: 'linear', options: [
-        ['linear', '线性卷积和'], ['continuous', '连续卷积(乘 dt)'], ['circular', '圆周卷积']] },
-      { k: 'nx', label: 'x 长度', type: 'range', min: 8, max: 128, step: 8, def: 64 },
-      { k: 'nh', label: 'h 长度', type: 'range', min: 8, max: 128, step: 8, def: 48 },
-      { k: 'decay', label: 'h 衰减系数', type: 'range', min: 1, max: 60, step: 1, def: 20 },
-      { k: 'fs', label: '采样率 fs (Hz)', type: 'range', min: 20, max: 400, step: 10, def: 100 }
-    ]
-  },
-  {
-    key: 'fourier', num: '03', name: 'FFT 频谱分析与窗函数',
-    desc: '仓颉实现迭代基 2 FFT；观察频谱泄漏、窗函数作用、相位谱与 Parseval 能量守恒',
-    ctl: [
-      { k: 'kind', label: '信号类型', type: 'select', options: SIG_OPTIONS, def: 'sine' },
-      { k: 'sub', label: '显示内容', type: 'select', def: 'spectrum', options: [
-        ['spectrum', '幅度谱'], ['phase', '幅度谱 + 相位谱'], ['window', '窗函数对比']] },
-      { k: 'f', label: '主频 f (Hz)', type: 'range', min: 1, max: 40, step: 0.5, def: 5 },
-      { k: 'f2', label: '第二频率 f2 (Hz)', type: 'range', min: 1, max: 80, step: 1, def: 13 },
-      { k: 'mix', label: '第二分量幅度', type: 'range', min: 0, max: 1, step: 0.1, def: 0 },
-      { k: 'noise', label: '噪声强度', type: 'range', min: 0, max: 1, step: 0.05, def: 0 },
-      { k: 'win', label: '窗函数', type: 'select', options: WIN_OPTIONS, def: 'rect' },
-      { k: 'fs', label: '采样率 fs (Hz)', type: 'select', options: [['32', '32'], ['64', '64'], ['128', '128'], ['256', '256']], def: '64' },
-      { k: 'n', label: 'FFT 点数', type: 'select', options: SELECT_N, def: '512' }
-    ]
-  },
-  {
-    key: 'gibbs', num: '04', name: '傅里叶级数与吉布斯现象',
-    desc: '周期信号的谐波分解：方波只含奇次谐波，有限项截断在跳变处产生约 9% 固定超调',
-    ctl: [
-      { k: 'wave', label: '周期波形', type: 'select', def: 'square', options: [
-        ['square', '方波'], ['triangle', '三角波'], ['saw', '锯齿波']] },
-      { k: 'K', label: '谐波项数 K', type: 'range', min: 1, max: 40, step: 1, def: 7 },
-      { k: 'duty', label: '方波占空比', type: 'range', min: 0.1, max: 0.9, step: 0.05, def: 0.5 }
-    ]
-  },
-  {
-    key: 'filter', num: '05', name: '滤波器与频率响应',
-    desc: '窗函数法 FIR 设计与 IIR 差分方程：在单位圆上求 H(z)，观察通带、阻带与相位滞后',
-    ctl: [
-      { k: 'ftype', label: '滤波器类型', type: 'select', def: 'firlow', options: [
-        ['firlow', 'FIR 低通(窗函数法)'], ['firhigh', 'FIR 高通'], ['rclow', '一阶 RC 低通(IIR)'],
-        ['rchigh', '一阶高通(IIR)'], ['resonator', '二阶谐振器']] },
-      { k: 'taps', label: 'FIR 抽头数', type: 'range', min: 5, max: 101, step: 2, def: 41 },
-      { k: 'fc', label: '截止/谐振频率 fc (Hz)', type: 'range', min: 1, max: 30, step: 0.5, def: 8 },
-      { k: 'f', label: '输入信号频率 f (Hz)', type: 'range', min: 1, max: 40, step: 0.5, def: 5 },
-      { k: 'win', label: 'FIR 窗函数', type: 'select', options: WIN_OPTIONS, def: 'hamming' },
-      { k: 'alpha', label: 'IIR 平滑系数 α', type: 'range', min: 0.1, max: 0.98, step: 0.02, def: 0.8 },
-      { k: 'r', label: '谐振器极点半径 r', type: 'range', min: 0.5, max: 0.99, step: 0.01, def: 0.9 },
-      { k: 'fs', label: '采样率 fs (Hz)', type: 'select', options: [['32', '32'], ['64', '64'], ['128', '128']], def: '64' },
-      { k: 'n', label: '信号点数', type: 'select', options: SELECT_N, def: '512' }
-    ]
-  },
-  {
-    key: 'sampling', num: '06', name: '采样定理与信号重建',
-    desc: '奈奎斯特准则、频谱周期延拓、混叠频率、sinc 理想内插重建与量化信噪比',
-    ctl: [
-      { k: 'f', label: '信号频率 f (Hz)', type: 'range', min: 1, max: 40, step: 0.5, def: 5 },
-      { k: 'fs', label: '采样率 fs (Hz)', type: 'range', min: 4, max: 60, step: 1, def: 24 },
-      { k: 'n', label: '采样点数', type: 'range', min: 16, max: 96, step: 8, def: 48 },
-      { k: 'recon', label: '重建方式', type: 'select', def: 'sinc', options: [
-        ['sinc', '理想 sinc 内插'], ['linear', '线性插值']] },
-      { k: 'L', label: 'sinc 截断半宽', type: 'range', min: 4, max: 32, step: 2, def: 12 },
-      { k: 'bits', label: '量化位数 (bit)', type: 'range', min: 1, max: 10, step: 1, def: 4 }
-    ]
-  },
-  {
-    key: 'modulation', num: '07', name: '幅度调制与频谱搬移',
-    desc: 'AM 已调波的包络、载波与双边带频谱，理解频分复用的基本原理',
-    ctl: [
-      { k: 'fm', label: '调制频率 fm (Hz)', type: 'range', min: 1, max: 30, step: 0.5, def: 4 },
-      { k: 'fc', label: '载波频率 fc (Hz)', type: 'range', min: 5, max: 120, step: 1, def: 40 },
-      { k: 'mu', label: '调制度 μ', type: 'range', min: 0, max: 1.5, step: 0.05, def: 0.8 },
-      { k: 'fs', label: '采样率 fs (Hz)', type: 'select', options: [['128', '128'], ['256', '256'], ['512', '512']], def: '256' },
-      { k: 'n', label: 'FFT 点数', type: 'select', options: SELECT_N, def: '512' }
-    ]
-  },
-  {
-    key: 'transform', num: '08', name: '三大变换域（FT / LT / ZT）',
-    desc: '同一信号的傅里叶频谱、s 平面与 z 平面热力图，观察零极点、ROC 与虚轴/单位圆切面',
-    ctl: [
-      { k: 'sig', label: '信号类型', type: 'select', def: 'exp', options: [
-        ['exp', '单边指数 e^{-at}u(t)'], ['rect', '矩形脉冲 (0≤t≤τ)'],
-        ['dexp', '双边指数 e^{-a|t|}'], ['dsin', '衰减正弦 e^{-at}sin(ω₀t)u(t)']] },
-      { k: 'view', label: '变换域视图', type: 'select', def: 'ft', options: [
-        ['ft', '傅里叶 FT（时域 + 频谱）'], ['lt', '拉普拉斯 LT（s 平面）'],
-        ['zt', 'Z 变换 ZT（z 平面）']] },
-      { k: 'a', label: '衰减系数 a', type: 'range', min: 0.5, max: 6, step: 0.1, def: 2 },
-      { k: 'tau', label: '脉冲宽度 τ (s)', type: 'range', min: 0.1, max: 2, step: 0.1, def: 0.6 },
-      { k: 'f0', label: '正弦频率 f₀ (Hz)', type: 'range', min: 0.3, max: 4, step: 0.1, def: 1.5 },
-      { k: 'fs', label: '采样率 fs (Hz)', type: 'select', options: [['8', '8'], ['20', '20'], ['32', '32'], ['64', '64']], def: '20' },
-      { k: 'n', label: '时域采样点数', type: 'select', options: SELECT_N, def: '256' }
-    ]
-  },
-  {
-    key: 'state', num: '09', name: '状态空间与状态轨迹',
-    desc: '相平面状态轨迹、响应分解、模态与极点、状态反馈配置，看见矩阵 A 背后的运动',
-    ctl: [
-      { k: 'view', label: '状态空间视图', type: 'select', def: 'traj', options: [
-        ['traj', '相平面状态轨迹'], ['decomp', '零输入 + 零状态分解'],
-        ['modal', '模态与 s 平面极点'], ['feedback', '状态反馈与能控能观']] },
-      { k: 'a1', label: '一次项 a₁ (=2ζωₙ)', type: 'range', min: -6, max: 20, step: 0.5, def: 7 },
-      { k: 'a0', label: '常数项 a₀ (=ωₙ²)', type: 'range', min: 0.5, max: 60, step: 0.5, def: 12 },
-      { k: 'b1', label: '输出系数 b₁', type: 'range', min: 0, max: 20, step: 0.5, def: 4 },
-      { k: 'b0', label: '输出系数 b₀', type: 'range', min: -20, max: 40, step: 0.5, def: 10 },
-      { k: 'x10', label: '初态 x₁(0)', type: 'range', min: -5, max: 5, step: 0.1, def: 1 },
-      { k: 'x20', label: '初态 x₂(0)', type: 'range', min: -8, max: 8, step: 0.1, def: 0 },
-      { k: 'mode', label: '参考输入 r(t)', type: 'select', def: 'step', options: [
-        ['step', '阶跃'], ['sine', '正弦'], ['impulse', '窄脉冲'], ['zero', '无输入']] },
-      { k: 'k0', label: '反馈增益 k₀', type: 'range', min: -30, max: 60, step: 0.5, def: 0 },
-      { k: 'k1', label: '反馈增益 k₁', type: 'range', min: -10, max: 30, step: 0.5, def: 0 },
-      { k: 'n', label: 'RK4 积分步数', type: 'select', options: SELECT_N, def: '512' }
-    ]
-  }
-];
-
-let current = EXPS[0];
-let state = {};
-let lastData = null;
-let timer = null;
-let reqSeq = 0;
-let guide = null;          // 仓颉引擎下发的实验指导书
-let stepIdx = 0;           // 当前引导步骤
-let stepDone = [];         // 已完成步骤（可勾选回看）
-let guideReady = false;    // 引导数据是否已随本次实验载入
-
-/* ---------- 导航与参数面板 ---------- */
-function buildNav() {
-  const nav = document.getElementById('nav');
-  nav.innerHTML = EXPS.map(e => `
-    <div class="nav-item ${e.key === current.key ? 'active' : ''}" data-k="${e.key}">
-      <div class="nav-num">${e.num}</div>
-      <div><div class="nav-text">${e.name}</div><div class="nav-desc">${e.desc.slice(0, 22)}…</div></div>
-    </div>`).join('');
-  nav.querySelectorAll('.nav-item').forEach(el => {
-    el.onclick = () => selectExp(el.dataset.k);
-  });
-}
-
-function defaults() {
-  const s = {};
-  current.ctl.forEach(c => s[c.k] = c.def);
-  return s;
-}
-
-function buildControls() {
-  const box = document.getElementById('controls');
-  box.innerHTML = current.ctl.map(c => {
-    const v = state[c.k];
-    if (c.type === 'select') {
-      return `<div class="ctrl-row"><label>${c.label}</label>
-        <select data-k="${c.k}">${c.options.map(o =>
-          `<option value="${o[0]}" ${String(o[0]) === String(v) ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>`;
-    }
-    return `<div class="ctrl-row"><label><span>${c.label}</span><span class="val" id="v_${c.k}">${v}</span></label>
-      <input type="range" data-k="${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${v}"></div>`;
-  }).join('');
-  box.querySelectorAll('[data-k]').forEach(el => {
-    const handler = () => {
-      state[el.dataset.k] = el.value;
-      const lab = document.getElementById('v_' + el.dataset.k);
-      if (lab) lab.textContent = el.value;
-      schedule();
-    };
-    if (el.tagName === 'SELECT') el.onchange = handler;
-    else el.oninput = handler;
-  });
-}
-
-function selectExp(key) {
-  current = EXPS.find(e => e.key === key) || EXPS[0];
-  state = defaults();
-  resetGuidePanel();
-  docExp = '';
-  document.getElementById('expTitle').textContent = `实验${current.num} · ${current.name}`;
-  document.getElementById('expDesc').textContent = current.desc;
-  buildNav();
-  buildControls();
-  load();
-}
-
-/* ---------- 数据请求 ---------- */
-function schedule() {
-  clearTimeout(timer);
-  timer = setTimeout(load, 130);
-}
-
-function setStatus(kind, text) {
-  document.getElementById('statusDot').className = 'dot' + (kind ? ' ' + kind : '');
-  document.getElementById('statusText').textContent = text;
-}
-
-async function load() {
-  const q = new URLSearchParams();
-  q.set('exp', current.key);
-  current.ctl.forEach(c => q.set(c.k, state[c.k]));
-  const seq = ++reqSeq;
-  const t0 = performance.now();
-  setStatus('', '正在请求仓颉引擎…');
-  try {
-    const res = await fetch(API + '/api?' + q.toString());
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    if (seq !== reqSeq) return;
-    lastData = data;
-    const ms = Math.round(performance.now() - t0);
-    setStatus('ok', '仓颉引擎已连接');
-    document.getElementById('engineTag').textContent = `引擎响应：${ms} ms · ${data.series.length} 组曲线`;
-    render(data);
-  } catch (e) {
-    setStatus('bad', '引擎未连接：请先运行 cjsim serve');
-    document.getElementById('engineTag').textContent = '引擎响应：失败';
-    document.getElementById('metrics').innerHTML =
-      `<div class="err-box">无法连接仓颉仿真服务。请在项目目录执行 <b>cjpm build</b> 后运行 <b>./target/release/bin/cjsim.exe serve</b>，再刷新本页。(${e.message})</div>`;
-  }
-}
-
-/* ---------- 实验引导：分步向导（数据来自仓颉引擎 /api 的 guide 字段） ---------- */
-function esc(s) {
-  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
-function resetGuidePanel() {
-  guide = null; stepIdx = 0; stepDone = []; guideReady = false;
-  document.getElementById('guideCard').style.display = '';
-  document.getElementById('guideGoal').textContent = '正在载入仓颉引擎下发的实验指导书…';
-  document.getElementById('guidePrereq').textContent = '—';
-  document.getElementById('guideFormula').textContent = '—';
-  document.getElementById('guideLevel').textContent = '难度：—';
-  document.getElementById('guideMinutes').textContent = '建议时长：—';
-  document.getElementById('guideSteps').textContent = '— 个引导步骤';
-  document.getElementById('guideProgress').textContent = '第 1 / — 步';
-  document.getElementById('stepStrip').innerHTML = '';
-  document.getElementById('stepNo').textContent = '—';
-  document.getElementById('stepTitle').textContent = '载入中…';
-  document.getElementById('stepText').textContent = '';
-  document.getElementById('stepExpect').textContent = '';
-}
-
-function renderGuide(g) {
-  if (!g) { document.getElementById('guideCard').style.display = 'none'; return; }
-  guide = g;
-  guideReady = true;
-  document.getElementById('guideCard').style.display = '';
-  document.getElementById('guideGoal').textContent = g.goal || '';
-  document.getElementById('guidePrereq').textContent = g.prereq || '';
-  document.getElementById('guideFormula').textContent = g.formula || '';
-  document.getElementById('guideLevel').textContent = '难度：' + (g.level || '—');
-  document.getElementById('guideMinutes').textContent = '建议时长：' + (g.minutes || '—') + ' 分钟';
-  document.getElementById('guideSteps').textContent = (g.steps || []).length + ' 个引导步骤';
-  if (stepIdx >= (g.steps || []).length) stepIdx = 0;
-  renderStep();
-}
-
-function renderStep() {
-  if (!guide || !guide.steps || !guide.steps.length) return;
-  const n = guide.steps.length;
-  stepIdx = Math.max(0, Math.min(stepIdx, n - 1));
-  const s = guide.steps[stepIdx];
-  document.getElementById('guideProgress').textContent = `第 ${stepIdx + 1} / ${n} 步 · 已完成 ${stepDone.filter(Boolean).length} 步`;
-  document.getElementById('stepStrip').innerHTML = guide.steps.map((t, i) =>
-    `<div class="step-chip ${i === stepIdx ? 'active' : ''} ${stepDone[i] ? 'done' : ''}" data-i="${i}">
-       <span class="c">${stepDone[i] && i !== stepIdx ? '✓' : i + 1}</span>${esc(t.title.split('·').pop().trim())}
-     </div>`).join('');
-  document.getElementById('stepStrip').querySelectorAll('.step-chip').forEach(el => {
-    el.onclick = () => gotoStep(Number(el.dataset.i), true);
-  });
-  document.getElementById('stepNo').textContent = String(stepIdx + 1).padStart(2, '0');
-  document.getElementById('stepTitle').textContent = s.title || '';
-  document.getElementById('stepText').textContent = s.text || '';
-  document.getElementById('stepExpect').textContent = s.expect || '';
-  document.getElementById('btnPrev').disabled = stepIdx === 0;
-  document.getElementById('btnNext').disabled = stepIdx === n - 1;
-  document.getElementById('btnApply').disabled = !s.preset;
-}
-
-function gotoStep(i, applyPreset) {
-  if (!guide) return;
-  stepIdx = Math.max(0, Math.min(i, guide.steps.length - 1));
-  stepDone[stepIdx] = true;
-  renderStep();
-  if (applyPreset) applyStep();
-}
-
-function applyStep() {
-  if (!guide || !guide.steps[stepIdx]) return;
-  const preset = guide.steps[stepIdx].preset;
-  if (!preset) return;
-  preset.split('&').forEach(pair => {
-    const kv = pair.split('=');
-    if (kv.length === 2 && Object.prototype.hasOwnProperty.call(state, kv[0])) {
-      state[kv[0]] = kv[1];
-    }
-  });
-  stepDone[stepIdx] = true;
-  buildControls();
-  renderStep();
-  load();
-}
-
-/* ---------- 实验说明：讲义 / 参数 / 思考题 / 误区 / 结论 ---------- */
-let docExp = '';
-
-function renderDoc(g) {
-  if (g && docExp === g.exp) return;   // 避免拖动参数时收起已展开的答案
-  docExp = g ? g.exp : '';
-  const set = (id, txt) => { document.getElementById(id).textContent = txt; };
-  const list = (id, arr, cls) => {
-    document.getElementById(id).innerHTML = (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
-    if (cls) document.getElementById(id).className = cls;
+  var state = {
+    view: 'home',
+    key: null,
+    data: null,
+    vals: {},
+    step: 0,
+    done: {},
+    loading: false,
+    seq: 0,
+    lastMs: 0,
+    error: null
   };
-  if (!g) {
-    set('cntHints', 0); set('cntParams', 0); set('cntQA', 0); set('cntPit', 0);
-    list('hints', []); list('pitfalls', []);
-    set('paramDoc', ''); set('qa', ''); set('summary', '');
-    return;
+
+  var el = {};
+  var computeTimer = 0;
+
+  /* ---------------- 小工具 ---------------- */
+
+  function $(id) { return document.getElementById(id); }
+  function lab(key) {
+    for (var i = 0; i < LABS.length; i++) if (LABS[i].key === key) return LABS[i];
+    return LABS[0];
   }
-  set('cntParams', (g.paramsDoc || []).length);
-  set('cntQA', (g.qa || []).length);
-  set('cntPit', (g.pitfalls || []).length);
-  document.getElementById('paramDoc').innerHTML = (g.paramsDoc || []).map(p =>
-    `<div class="pdoc-row"><code>${esc(p.k)}</code><span>${esc(p.d)}</span></div>`).join('');
-  document.getElementById('qa').innerHTML = (g.qa || []).map(q =>
-    `<details class="qa-item"><summary>${esc(q.q)}</summary><div class="ans">${esc(q.a)}</div></details>`).join('');
-  list('pitfalls', g.pitfalls, 'pitfalls');
-  document.getElementById('summary').textContent = g.summary || '';
-}
-
-/* ---------- 弹窗：使用帮助 / 学习路径 ---------- */
-function openModal(id) { document.getElementById(id).hidden = false; }
-function closeModal(id) { document.getElementById(id).hidden = true; }
-
-function showHelp(force) {
-  if (!force && localStorage.getItem('cjsim_help_v2') === 'off') return;
-  openModal('helpModal');
-}
-
-async function showPath() {
-  openModal('pathModal');
-  const box = document.getElementById('pathList');
-  box.innerHTML = '<p class="lead">正在向仓颉引擎请求实验指导书目录…</p>';
-  try {
-    const res = await fetch(API + '/api?exp=catalog');
-    const d = await res.json();
-    const c = d.catalog || [];
-    document.getElementById('pathLead').textContent =
-      `共 ${c.length} 个实验、合计约 ${d.totalMinutes} 分钟。建议按下列顺序推进：先认识信号与 LTI 时域分析，再进入傅里叶分析、滤波器设计与采样调制，用三大变换域把知识点串成体系，最后以状态空间收束到内部状态与极点配置。点击任一卡片可直接跳转。`;
-    box.innerHTML = c.map((x, i) => `
-      <div class="path-card" data-k="${esc(x.key)}">
-        <div class="pc-top"><span class="pc-num">${String(i + 1).padStart(2, '0')}</span><span class="pc-title">${esc(x.title)}</span></div>
-        <div class="pc-meta">${esc(x.level)} · ${x.minutes} 分钟 · ${x.stepCount} 个引导步骤</div>
-        <div class="pc-goal">${esc(x.goal)}</div>
-        <div class="pc-prereq"><b>预备：</b>${esc(x.prereq)}</div>
-      </div>`).join('');
-    box.querySelectorAll('.path-card').forEach(el => {
-      el.onclick = () => { closeModal('pathModal'); selectExp(el.dataset.k); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  function idxOf(key) {
+    for (var i = 0; i < LABS.length; i++) if (LABS[i].key === key) return i;
+    return 0;
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
     });
-  } catch (e) {
-    box.innerHTML = `<div class="err-box">无法读取实验指导书目录：${esc(e.message)}。请确认仓颉服务已运行。</div>`;
   }
-}
-
-/* ---------- 结果渲染 ---------- */
-function render(d) {
-  document.getElementById('note').textContent = d.note || '';
-  const hints = d.hints || [];
-  document.getElementById('hints').innerHTML = hints.map(h => `<li>${esc(h)}</li>`).join('');
-  document.getElementById('cntHints').textContent = hints.length;
-  renderGuide(d.guide);
-  renderDoc(d.guide);
-
-  const main = (d.series || []).filter(s => (s.panel || 0) === 0);
-  const sub = (d.series || []).filter(s => (s.panel || 0) === 1);
-  document.getElementById('mainChartTitle').textContent = d.title || '时域波形';
-  document.getElementById('mainChartAxes').textContent = `${d.xlabel || ''} / ${d.ylabel || ''}`;
-  document.getElementById('subChartAxes').textContent = `${d.xlabel2 || ''} / ${d.ylabel2 || ''}`;
-  document.getElementById('subChartCard').style.display = sub.length ? '' : 'none';
-  document.getElementById('mainLegend').innerHTML = legend(main);
-  document.getElementById('subLegend').innerHTML = legend(sub);
-  drawChart(document.getElementById('mainChart'), main);
-  if (sub.length) drawChart(document.getElementById('subChart'), sub);
-
-  const fmt = v => {
-    if (!isFinite(v)) return '—';
-    const a = Math.abs(v);
-    if (a >= 10000) return v.toExponential(2);
-    if (a >= 100) return v.toFixed(2);
-    if (a >= 1) return v.toFixed(4);
-    return v.toFixed(6);
-  };
-  document.getElementById('metrics').innerHTML = (d.metrics || []).map(m =>
-    `<div class="metric"><div class="k">${m.k}</div><div class="v">${fmt(m.v)}</div></div>`).join('');
-}
-
-function legend(list) {
-  return list.map(s => `<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${s.color};margin-right:6px"></i>${s.name}</span>`).join('');
-}
-
-/* ---------- Canvas 绘图 ---------- */
-
-/* 变换域热力图色阶：|X| 经 log1p 压缩后的蓝→青→绿→黄→红 */
-function fieldColor(t) {
-  const stops = [
-    [0.00, 239, 246, 255], [0.18, 37, 99, 235], [0.40, 6, 182, 212],
-    [0.62, 16, 185, 129], [0.80, 251, 191, 36], [1.00, 220, 38, 38]
-  ];
-  const v = Math.max(0, Math.min(1, t));
-  for (let i = 1; i < stops.length; i++) {
-    if (v <= stops[i][0]) {
-      const a = stops[i - 1], b = stops[i];
-      const u = (v - a[0]) / (b[0] - a[0]);
-      return [Math.round(a[1] + (b[1] - a[1]) * u),
-              Math.round(a[2] + (b[2] - a[2]) * u),
-              Math.round(a[3] + (b[3] - a[3]) * u)];
-    }
+  function totalSteps() {
+    return LABS.reduce(function (a, l) { return a + (l.stepCount || 0); }, 0);
   }
-  return [220, 38, 38];
-}
 
-/* 绘制 s/z 变换域平面：热力图 + 虚轴/单位圆 + 零极点 + ROC 边界 */
-function drawField(canvas, series) {
-  const heat = series.find(s => s.style === 'heat');
-  if (!heat || !heat.grid || !heat.nx || !heat.ny) return;
-  const dpr = window.devicePixelRatio || 1;
-  const rect = canvas.getBoundingClientRect();
-  const W = rect.width || 600, H = rect.height || 300;
-  canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round(H * dpr);
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, W, H);
+  /* ---------------- 进度持久化 ---------------- */
 
-  const P = { l: 62, r: 16, t: 14, b: 34 };
-  const pw = W - P.l - P.r, ph = H - P.t - P.b;
-  const cap = heat.cap || 20;
-  const den = Math.log1p(cap);
-
-  // 离屏生成 nx×ny 像素（grid 已按图像行序：row=0 对应 gy1）
-  const off = document.createElement('canvas');
-  off.width = heat.nx; off.height = heat.ny;
-  const octx = off.getContext('2d');
-  const img = octx.createImageData(heat.nx, heat.ny);
-  for (let row = 0; row < heat.ny; row++) {
-    for (let col = 0; col < heat.nx; col++) {
-      const v = heat.grid[row * heat.nx + col] || 0;
-      const c = fieldColor(Math.log1p(v) / den);
-      const o = (row * heat.nx + col) * 4;
-      img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
-    }
+  function loadStore() {
+    var raw = null;
+    try { raw = localStorage.getItem(STORE_KEY); } catch (e) { raw = null; }
+    var st = {};
+    if (raw) { try { st = JSON.parse(raw); } catch (e) { st = {}; } }
+    st.exps = st.exps || {};
+    return st;
   }
-  octx.putImageData(img, 0, 0);
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(off, P.l, P.t, pw, ph);
 
-  const X = v => P.l + (v - heat.gx0) / (heat.gx1 - heat.gx0) * pw;
-  const Y = v => P.t + (heat.gy1 - v) / (heat.gy1 - heat.gy0) * ph;
-  const yAxisX = (heat.gx0 <= 0 && heat.gx1 >= 0) ? X(0) : P.l;  // 纵轴落在横轴 0.0 处
-  const rx = r => Math.abs(r / (heat.gx1 - heat.gx0) * pw);   // 半径在屏幕上的横轴长度
-  const ry = r => Math.abs(r / (heat.gy1 - heat.gy0) * ph);   // 半径在屏幕上的纵轴长度
-
-  // 网格与刻度（半透明白线，保证叠在热力图上可读）
-  ctx.font = '11px "Segoe UI", sans-serif';
-  ctx.lineWidth = 1;
-  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-  for (const v of intTicks(heat.gy0, heat.gy1)) {
-    const yy = Y(v);
-    ctx.strokeStyle = 'rgba(255,255,255,.28)';
-    ctx.beginPath(); ctx.moveTo(P.l, yy); ctx.lineTo(W - P.r, yy); ctx.stroke();
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.85)';
-    ctx.strokeText(v.toFixed(1), yAxisX - 8, yy);
-    ctx.lineWidth = 1;
-    ctx.fillStyle = '#334155';
-    ctx.fillText(v.toFixed(1), yAxisX - 8, yy);
+  function saveStore(st) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(st)); } catch (e) { /* 隐私模式忽略 */ }
   }
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  for (const v of intTicks(heat.gx0, heat.gx1)) {
-    const xx = X(v);
-    ctx.strokeStyle = 'rgba(255,255,255,.28)';
-    ctx.beginPath(); ctx.moveTo(xx, P.t); ctx.lineTo(xx, H - P.b); ctx.stroke();
-    ctx.fillStyle = '#334155';
-    ctx.fillText(v.toFixed(1), xx, H - P.b + 6);
-  }
-  ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.moveTo(yAxisX, P.t); ctx.lineTo(yAxisX, H - P.b); ctx.stroke();
-  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
-  ctx.strokeRect(P.l, P.t, pw, ph);
 
-  // 叠加：虚轴 / ROC 边界 / 单位圆 / ROC 圆 / 极点 / 零点
-  const dash = (color, width) => { ctx.strokeStyle = color; ctx.lineWidth = width || 1.5; ctx.setLineDash([5, 4]); };
-  series.filter(s => s !== heat).forEach(s => {
-    if (s.style === 'traj') {
-      ctx.strokeStyle = s.color || '#dc2626'; ctx.lineWidth = 2.2;
-      ctx.setLineDash([]); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      const step = Math.max(1, Math.floor(s.x.length / 3000));
-      ctx.beginPath();
-      for (let i = 0; i < s.x.length; i += step) {
-        if (i === 0) ctx.moveTo(X(s.x[i]), Y(s.y[i])); else ctx.lineTo(X(s.x[i]), Y(s.y[i]));
+  function expProgress(key) {
+    var st = loadStore();
+    return st.exps[key] || { step: 0, done: [] };
+  }
+
+  function patchProgress(key, patch) {
+    var st = loadStore();
+    var cur = st.exps[key] || { step: 0, done: [] };
+    for (var k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) cur[k] = patch[k];
+    st.exps[key] = cur;
+    saveStore(st);
+    paintProgress();
+    return cur;
+  }
+
+  /* ---------------- 参数默认值 ---------------- */
+
+  function defaultsOf(key) {
+    var out = {};
+    lab(key).ctl.forEach(function (c) { out[c.k] = c.def; });
+    var saved = expProgress(key).vals;
+    if (saved) {
+      for (var k in saved) {
+        if (out[k] !== undefined) out[k] = saved[k];
       }
-      ctx.lineTo(X(s.x[s.x.length - 1]), Y(s.y[s.y.length - 1]));
-      ctx.stroke();
-      ctx.fillStyle = s.color || '#dc2626';
-      ctx.beginPath(); ctx.arc(X(s.x[0]), Y(s.y[0]), 4.2, 0, 6.2832); ctx.fill();
-      const ex = X(s.x[s.x.length - 1]), ey = Y(s.y[s.y.length - 1]);
-      ctx.fillStyle = '#fff'; ctx.strokeStyle = s.color || '#dc2626'; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.arc(ex, ey, 3.6, 0, 6.2832); ctx.fill(); ctx.stroke();
-    } else if (s.style === 'eqpt') {
-      ctx.strokeStyle = s.color || '#475569'; ctx.lineWidth = 2; ctx.setLineDash([]);
-      const ex = X(0), ey = Y(0);
-      ctx.strokeRect(ex - 4, ey - 4, 8, 8);
-      ctx.fillStyle = '#1e293b'; ctx.font = '11px "Segoe UI", sans-serif';
-      ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText('平衡点 (0,0)', ex + 7, ey + 4);
-    } else if (s.style === 'jaxis') {
-      dash('#475569', 1.2);
-      ctx.beginPath(); ctx.moveTo(X(0), P.t); ctx.lineTo(X(0), H - P.b); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#1e293b'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText('jω (σ=0)', X(0) + 4, P.t + 4);
-    } else if (s.style === 'rocline') {
-      dash('#059669', 2);
-      ctx.beginPath(); ctx.moveTo(X(s.x[0]), P.t); ctx.lineTo(X(s.x[0]), H - P.b); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#047857'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-      ctx.fillText('ROC', X(s.x[0]) + 4, H - P.b - 4);
-    } else if (s.style === 'unitcircle') {
-      ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.6; ctx.setLineDash([]);
-      ctx.beginPath(); ctx.ellipse(X(0), Y(0), rx(1), ry(1), 0, 0, 6.2832); ctx.stroke();
-      ctx.fillStyle = '#1e293b'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText('|z|=1', X(1) + 3, Y(0) - 14);
-    } else if (s.style === 'roccircle') {
-      [s.x[0], s.x[1]].forEach(r => {
-        if (!(r > 0.001 && r < 4)) return;
-        dash('#059669', 2);
-        ctx.beginPath(); ctx.ellipse(X(0), Y(0), rx(r), ry(r), 0, 0, 6.2832); ctx.stroke();
-        ctx.setLineDash([]);
+    }
+    return out;
+  }
+
+  function applyPreset(preset) {
+    if (!preset) return 0;
+    var n = 0;
+    preset.split('&').forEach(function (pair) {
+      if (!pair) return;
+      var i = pair.indexOf('=');
+      if (i < 0) return;
+      var k = decodeURIComponent(pair.slice(0, i));
+      var v = decodeURIComponent(pair.slice(i + 1));
+      if (state.vals[k] === undefined) return;
+      var num = Number(v);
+      state.vals[k] = (v !== '' && isFinite(num)) ? num : v;
+      n++;
+    });
+    syncControls();
+    return n;
+  }
+
+  /* ---------------- 顶栏 / 视图 ---------------- */
+
+  function setView(view) {
+    state.view = view;
+    document.body.dataset.view = view;
+    document.querySelectorAll('.view').forEach(function (v) {
+      v.classList.toggle('active', v.id === 'view' + view.charAt(0).toUpperCase() + view.slice(1));
+    });
+    document.querySelectorAll('.tab').forEach(function (t) {
+      t.classList.toggle('active', t.dataset.view === view);
+    });
+    if (view === 'home') Charts.demo($('heroChart'));
+    if (view === 'doc') {
+      /* 视图刚显示时第一帧版式未稳定，补两轮重排测量 */
+      requestAnimationFrame(function () { fitDocMain(); });
+      setTimeout(fitDocMain, 90);
+    }
+    if (view === 'sim') {
+      setTimeout(function () {
+        Charts.redraw($('mainChart'));
+        Charts.redraw($('subChart'));
+      }, 40);
+    }
+    syncUrl();
+    window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+  }
+
+  function syncUrl() {
+    var q = '?exp=' + encodeURIComponent(state.key || '') + '&page=' + state.view +
+      (state.view === 'sim' ? '&step=' + (state.step + 1) : '');
+    try { history.replaceState(null, '', q); } catch (e) { /* file:// 下忽略 */ }
+  }
+
+  /* ---------------- 左侧实验栏 ---------------- */
+
+  function paintNav() {
+    var box = $('nav');
+    var st = loadStore();
+    box.innerHTML = LABS.map(function (l) {
+      var p = st.exps[l.key] || {};
+      var dn = (p.done || []).length;
+      var pct = l.stepCount ? Math.round(dn / l.stepCount * 100) : 0;
+      var active = l.key === state.key ? ' active' : '';
+      return '<button class="nav-item' + active + '" data-key="' + l.key + '">' +
+        '<span class="ni-num">' + l.num + '</span>' +
+        '<span class="ni-body"><span class="ni-name">' + esc(l.name) + '</span>' +
+        '<span class="ni-meta">' + esc(l.level) + ' · ' + l.minutes + ' 分钟 · ' + dn + '/' + l.stepCount + ' 步</span>' +
+        '<span class="ni-bar"><i style="width:' + pct + '%"></i></span></span>' +
+        '</button>';
+    }).join('');
+    box.querySelectorAll('.nav-item').forEach(function (b) {
+      b.onclick = function () {
+        var key = b.dataset.key;
+        if (key === state.key) { setView(state.view === 'home' ? 'doc' : state.view); return; }
+        selectExp(key, state.view === 'home' ? 'doc' : state.view);
+      };
+    });
+  }
+
+  function paintProgress() {
+    var st = loadStore();
+    var done = 0;
+    LABS.forEach(function (l) {
+      var p = st.exps[l.key];
+      if (p && p.done) done += p.done.length;
+    });
+    var total = totalSteps() || 1;
+    var pct = Math.round(done / total * 100);
+    $('rpPct').textContent = pct + '%';
+    $('rpBar').style.width = pct + '%';
+    var navDone = LABS.filter(function (l) {
+      var p = st.exps[l.key];
+      return p && p.done && p.done.length >= l.stepCount;
+    }).length;
+    $('railCount').textContent = navDone + '/' + LABS.length;
+    $('rpNote').textContent = done === 0
+      ? '点开任一实验的讲义，再进仿真台按步操作。'
+      : (done < total ? '已经走过 ' + done + ' / ' + total + ' 个引导步骤，继续。' : '54 步全部标记完成，可以导出记录交实验报告了。');
+    var ps = $('pathStat');
+    if (ps) ps.textContent = done + ' / ' + total + ' 步已完成';
+  }
+
+  /* ---------------- 总览页 ---------------- */
+
+  function paintPath() {
+    var box = $('pathList');
+    if (!box) return;
+    var st = loadStore();
+    var currentStage = (lab(state.key).stage || '');
+    box.innerHTML = STAGES.map(function (s, si) {
+      var cards = (s.keys || []).map(function (k) {
+        var l = lab(k);
+        var p = st.exps[k] || {};
+        var dn = (p.done || []).length;
+        var pct = l.stepCount ? Math.round(dn / l.stepCount * 100) : 0;
+        var tags = ['<span class="tag">' + esc(l.level) + '</span>',
+                    '<span class="tag soft">' + l.minutes + ' 分钟</span>',
+                    '<span class="tag soft">' + l.stepCount + ' 步</span>'];
+        return '<article class="pcard' + (k === state.key ? ' current' : '') + '" data-key="' + k + '">' +
+          '<div class="pc-top"><span class="pc-num">' + l.num + '</span>' + tags.join('') + '</div>' +
+          '<h3>' + esc(l.name) + '</h3>' +
+          '<p>' + esc(l.desc) + '</p>' +
+          '<div class="pc-foot"><span class="pc-bar"><i style="width:' + pct + '%"></i></span>' +
+          '<span class="pc-pct">' + (dn ? dn + '/' + l.stepCount : '未开始') + '</span></div>' +
+          '</article>';
+      }).join('');
+      return '<div class="stage-row' + (si === 0 ? ' first' : '') + (s.name === currentStage ? ' current' : '') + '">' +
+        '<div class="stage-row-head"><b>' + esc(s.name) + '</b><span>' + esc(s.note || '') + '</span></div>' +
+        '<div class="stage-row-cards">' + cards + '</div>' +
+        '</div>';
+    }).join('');
+    box.querySelectorAll('.pcard').forEach(function (c) {
+      c.onclick = function () { selectExp(c.dataset.key, 'doc'); };
+    });
+  }
+
+  /* ---------------- 讲义页 ---------------- */
+
+  function paintDoc() {
+    var d = state.data;
+    var l = lab(state.key);
+    $('docNum').textContent = l.num;
+    $('docTitle').textContent = '实验' + l.num + ' · ' + (d ? d.guide.title : l.name);
+    $('docDesc').textContent = l.desc;
+    $('docLevel').textContent = '难度：' + l.level;
+    $('docMinutes').textContent = '建议时长：' + l.minutes + ' 分钟';
+    $('docStepCount').textContent = l.stepCount + ' 个引导步骤';
+    if (!d || !d.guide) return;
+
+    var g = d.guide;
+    $('docGoal').textContent = g.goal || '—';
+    $('docPrereq').textContent = g.prereq || '—';
+    $('docFormula').textContent = g.formula || '—';
+    $('docNote').innerHTML = String(d.note || g.summary || '')
+      .split(/\n+/).filter(function (s) { return s.trim(); })
+      .map(function (s) { return '<p>' + esc(s) + '</p>'; }).join('');
+    $('summary').textContent = g.summary || '—';
+
+    var routeHint = $('routeHint');
+    if (routeHint) routeHint.textContent = g.steps.length + ' 步 · 点任一跳到对应仿真';
+
+    var routeBox = $('route');
+    if (routeBox) {
+      routeBox.innerHTML = g.steps.map(function (s, i) {
+        var p = expProgress(state.key);
+        var ok = p.done && p.done.indexOf(i + 1) >= 0;
+        return '<button class="route-item' + (ok ? ' done' : '') + '" data-step="' + (i + 1) + '">' +
+          '<span class="ri-no">' + (ok ? '✓' : pad2(i + 1)) + '</span>' +
+          '<span class="ri-body"><b>' + esc(stripStepNo(s.title)) + '</b>' +
+          '<span>' + esc(clip(s.text, 84)) + '</span></span>' +
+          '<span class="ri-go">去仿真 →</span></button>';
+      }).join('');
+      routeBox.querySelectorAll('.route-item').forEach(function (b) {
+        b.onclick = function () { gotoStep(Number(b.dataset.step) - 1); };
       });
-    } else if (s.style === 'pole') {
-      ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2.4; ctx.setLineDash([]);
-      for (let i = 0; i < s.x.length; i++) {
-        const xx = X(s.x[i]), yy = Y(s.y[i]);
-        ctx.beginPath(); ctx.moveTo(xx - 5, yy - 5); ctx.lineTo(xx + 5, yy + 5);
-        ctx.moveTo(xx + 5, yy - 5); ctx.lineTo(xx - 5, yy + 5); ctx.stroke();
-      }
-    } else if (s.style === 'zero') {
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2; ctx.setLineDash([]);
-      ctx.shadowColor = '#0f172a'; ctx.shadowBlur = 3;
-      for (let i = 0; i < s.x.length; i++) {
-        ctx.beginPath(); ctx.arc(X(s.x[i]), Y(s.y[i]), 4.5, 0, 6.2832); ctx.stroke();
-      }
-      ctx.shadowBlur = 0;
     }
-  });
 
-  // 色阶条
-  const bw = 96, bh = 9, bx = W - P.r - bw - 6, by = P.t + 8;
-  ctx.fillStyle = 'rgba(255,255,255,.82)';
-  ctx.fillRect(bx - 6, by - 14, bw + 12, bh + 26);
-  for (let i = 0; i < bw; i++) {
-    const c = fieldColor(i / (bw - 1));
-    ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
-    ctx.fillRect(bx + i, by, 1, bh);
+    var hints = d.hints || [];
+    $('cntHints').textContent = hints.length;
+    $('hints').innerHTML = hints.map(function (h) {
+      return '<li>' + esc(h) + '</li>';
+    }).join('') || '<li class="empty">调整参数后，内核会在这里给出针对性提示。</li>';
+
+    var pit = g.pitfalls || [];
+    $('cntPit').textContent = pit.length;
+    $('pitfalls').innerHTML = pit.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('');
+
+    var pd = g.paramsDoc || [];
+    $('cntParams').textContent = pd.length;
+    $('paramDoc').innerHTML = pd.map(function (p) {
+      return '<div class="pd-row"><code>' + esc(p.k) + '</code><span>' + esc(p.d) + '</span></div>';
+    }).join('');
+
+    var qa = g.qa || [];
+    $('cntQA').textContent = qa.length;
+    $('qa').innerHTML = qa.map(function (q, i) {
+      return '<details class="qa-item"><summary>' + esc(q.q) + '</summary><p>' + esc(q.a) + '</p></details>';
+    }).join('');
+
+    fitDocMain();
   }
-  ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, bh);
-  ctx.fillStyle = '#475569'; ctx.font = '10px "Segoe UI", sans-serif';
-  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  ctx.fillText('场强低 → 高（log 色阶）', bx, by + bh + 2);
-}
 
-/* 横纵轴统一使用整数刻度（1/2/5×10^k 自适应步长），标签固定一位小数：0.0 / 1.0 / 2.0 */
-function intTicks(lo, hi) {
-  const span = Math.max(1e-9, hi - lo);
-  let step = 1, best = Infinity;
-  for (let k = 0; k <= 12; k++) {
-    for (const m of [1, 2, 5]) {
-      const cand = m * Math.pow(10, k);
-      const cnt = span / cand;
-      if (cnt > 9) continue;
-      const score = Math.abs(cnt - 6) + k * 0.001 + (m === 2 ? 0.0002 : m === 5 ? 0.0004 : 0);
-      if (score < best) { best = score; step = cand; }
+  /* 讲义正文/侧栏要在一屏内放下：内容偏多时按比例微缩（不裁切、不出滚动条） */
+  var docFitTimer = 0;
+  /* 通用「装不下就整体微缩」：用于仿真台参数面板与引导正文，避免内部滚动/裁切 */
+  function fitScroll(sel, minZ) {
+    var el = document.querySelector(sel);
+    if (!el) return;
+    el.style.zoom = '';
+    var guard = 0;
+    while (guard < 5) {
+      var k = el.clientHeight / el.scrollHeight;
+      if (k >= 0.995 || k <= 0) break;
+      var cur = parseFloat(el.style.zoom) || 1;
+      var next = Math.max(minZ, cur * k * 0.998);
+      if (Math.abs(next - cur) < 0.004) break;
+      el.style.zoom = next.toFixed(3);
+      guard++;
+    }
+    if ((parseFloat(el.style.zoom) || 1) >= 0.999) el.style.zoom = '';
+    if (el.scrollHeight > el.clientHeight) {
+      var cz = parseFloat(el.style.zoom) || 1;
+      el.style.zoom = Math.max(minZ, cz * 0.985).toFixed(3);
     }
   }
-  const first = Math.ceil(lo / step - 1e-9) * step;
-  const out = [];
-  for (let v = first; v <= hi + 1e-9; v += step) out.push(v + 0);
-  if (!out.length) out.push(Math.round((lo + hi) / 2) + 0);
-  return out;
-}
 
-function drawChart(canvas, series) {
-  if (series.some(s => s.style === 'heat')) { drawField(canvas, series); return; }
-  const dpr = window.devicePixelRatio || 1;
-  const rect = canvas.getBoundingClientRect();
-  const W = rect.width || 600, H = rect.height || 300;
-  canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round(H * dpr);
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  if (!series.length) return;
-
-  const P = { l: 62, r: 16, t: 14, b: 34 };
-  const pw = W - P.l - P.r, ph = H - P.t - P.b;
-  let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
-  series.forEach(s => {
-    const n = Math.min(s.x.length, s.y.length);
-    for (let i = 0; i < n; i++) {
-      const x = s.x[i], y = s.y[i];
-      if (!isFinite(x) || !isFinite(y)) continue;
-      if (x < xmin) xmin = x; if (x > xmax) xmax = x;
-      if (y < ymin) ymin = y; if (y > ymax) ymax = y;
+  function fitSimPanels() {
+    fitScroll('#paramsPanel .panel-body', 0.82);
+    fitScroll('#guideCard .step-panel', 0.82);
+    fitScroll('#viewSim .metrics .panel-body', 0.80);
+    fitScroll('#viewSim .hints .panel-body', 0.80);
+  }
+  /* 侧栏实验列表自适应：矮屏（如 1280x720）按比例微缩，保证 9 个实验一屏看全、不出现滚动条 */
+  function fitRail() {
+    var list = document.querySelector('.rail-list');
+    if (!list) return;
+    list.style.zoom = '';
+    var guard = 0;
+    while (guard < 5) {
+      var k = list.clientHeight / list.scrollHeight;
+      if (k >= 0.995 || k <= 0) break;
+      var cur = parseFloat(list.style.zoom) || 1;
+      var next = Math.max(0.72, cur * k * 0.998);
+      if (Math.abs(next - cur) < 0.004) break;
+      list.style.zoom = next.toFixed(3);
+      guard++;
     }
-  });
-  if (!isFinite(xmin)) return;
-  if (xmax - xmin < 1e-9) { xmax = xmin + 1; }
-  if (ymin > 0) ymin = 0;
-  if (ymax < 0) ymax = 0;
-  const dy = (ymax - ymin) || 1;
-  ymin -= dy * 0.10; ymax += dy * 0.10;
-  const dx = xmax - xmin;
-  xmin -= dx * 0.015; xmax += dx * 0.015;
-
-  const X = v => P.l + (v - xmin) / (xmax - xmin) * pw;
-  const Y = v => P.t + (ymax - v) / (ymax - ymin) * ph;
-  const yAxisX = (xmin <= 0 && xmax >= 0) ? X(0) : P.l;  // 纵轴落在横轴 0.0 处
-
-  // 网格
-  ctx.lineWidth = 1;
-  ctx.font = '11px "Segoe UI", sans-serif';
-  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-  for (const v of intTicks(ymin, ymax)) {
-    const yy = Y(v);
-    ctx.strokeStyle = v === 0 ? '#cbd5e1' : '#eef2f7';
-    ctx.beginPath(); ctx.moveTo(P.l, yy); ctx.lineTo(W - P.r, yy); ctx.stroke();
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText(v.toFixed(1), yAxisX - 8, yy);
+    if ((parseFloat(list.style.zoom) || 1) >= 0.999) list.style.zoom = '';
+    /* 取整可能还差 1–2px，再收一点，确保末项底部不压线 */
+    if (list.scrollHeight > list.clientHeight) {
+      var cz = parseFloat(list.style.zoom) || 1;
+      list.style.zoom = Math.max(0.72, cz * 0.985).toFixed(3);
+    }
   }
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  for (const v of intTicks(xmin, xmax)) {
-    const xx = X(v);
-    ctx.strokeStyle = '#f1f5f9';
-    ctx.beginPath(); ctx.moveTo(xx, P.t); ctx.lineTo(xx, H - P.b); ctx.stroke();
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText(v.toFixed(1), xx, H - P.b + 6);
-  }
-  // 坐标轴：纵轴穿过横轴 0.0，横轴保留在底边
-  ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(P.l, H - P.b); ctx.lineTo(W - P.r, H - P.b); ctx.stroke();
-  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.moveTo(yAxisX, P.t); ctx.lineTo(yAxisX, H - P.b); ctx.stroke();
-  ctx.lineWidth = 1;
-  // 零线
-  if (ymin < 0 && ymax > 0) {
-    ctx.strokeStyle = '#94a3b8'; ctx.setLineDash([4, 4]);
-    ctx.beginPath(); ctx.moveTo(P.l, Y(0)); ctx.lineTo(W - P.r, Y(0)); ctx.stroke();
-    ctx.setLineDash([]);
+  function docVisible() {
+    var v = document.getElementById('viewDoc');
+    return !!v && v.classList.contains('active');
   }
 
-  series.forEach(s => {
-    const n = Math.min(s.x.length, s.y.length);
-    if (!n) return;
-    ctx.strokeStyle = s.color || '#2563eb';
-    ctx.fillStyle = s.color || '#2563eb';
-    if (s.style === 'vline') {
-      ctx.strokeStyle = s.color || '#94a3b8'; ctx.lineWidth = 1.2; ctx.setLineDash([5, 4]);
-      ctx.beginPath(); ctx.moveTo(X(s.x[0]), P.t); ctx.lineTo(X(s.x[0]), H - P.b); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#475569'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-      ctx.fillText('σ=0', X(s.x[0]) + 4, P.t + 3);
-    } else if (s.style === 'cross') {
-      ctx.strokeStyle = s.color || '#dc2626'; ctx.lineWidth = 2.2; ctx.setLineDash([]);
-      for (let i = 0; i < n; i++) {
-        const xx = X(s.x[i]), yy = Y(s.y[i]);
-        ctx.beginPath(); ctx.moveTo(xx - 5, yy - 5); ctx.lineTo(xx + 5, yy + 5);
-        ctx.moveTo(xx + 5, yy - 5); ctx.lineTo(xx - 5, yy + 5); ctx.stroke();
+  function fitDocMain() {
+    /* 讲义页不可见时高度测量为 0，绝不能据此缩放过——否则从仿真台切回来会缩成一团 */
+    if (!docVisible()) {
+      var m0 = document.querySelector('.doc-main');
+      if (m0) m0.style.zoom = '';
+      var s0 = document.querySelector('.doc-side');
+      if (s0) s0.style.zoom = '';
+      return;
+    }
+    fitDocCols();
+    fitBox('.doc-side');
+    /* 字体/数据异步到位后版式会变，补两轮重排测量 */
+    clearTimeout(docFitTimer);
+    docFitTimer = setTimeout(function () {
+      fitDocCols();
+      fitBox('.doc-side');
+    }, 240);
+  }
+
+  /* 讲义正文最大放大倍数：屏幕越大越允许放大，避免 1920/2560 上正文仍是 11px 小字 */
+  function docZoomCap() {
+    var w = window.innerWidth;
+    if (w >= 1900) return 1.34;
+    if (w >= 1600) return 1.24;
+    if (w >= 1440) return 1.14;
+    return 1.1;
+  }
+
+  /* 两列自适应：内容多则整体微缩、略少则轻微放大，始终一屏铺满、不裁切不滚动 */
+  function fitDocCols() {
+    var main = document.querySelector('.doc-main');
+    if (!main) return;
+    main.style.zoom = '';
+    if (main.getBoundingClientRect().height < 40) return; /* 布局未就绪（隐藏/首帧），不做缩放判定 */
+    var cols = main.querySelectorAll('.doc-col');
+    for (var c = 0; c < cols.length; c++) cols[c].style.rowGap = '10px';
+
+    /* 每列的“可容纳比”：容器高 ÷（卡片高之和 + 间距）。1 = 刚好铺满 */
+    function minRatio() {
+      var z = parseFloat(main.style.zoom) || 1, m = 99;
+      for (var i = 0; i < cols.length; i++) {
+        var col = cols[i], kids = col.children, n = kids.length;
+        if (n < 2) continue;
+        var H = col.getBoundingClientRect().height / z, sum = 0;
+        for (var j = 0; j < n; j++) sum += kids[j].getBoundingClientRect().height / z;
+        var gap = parseFloat(getComputedStyle(col).rowGap) || 10;
+        var need = sum + gap * (n - 1);
+        if (need > 0) {
+          var k = H / need;
+          if (k < m) m = k;
+        }
       }
-    } else if (s.style === 'opencircle') {
-      ctx.strokeStyle = s.color || '#059669'; ctx.lineWidth = 2.2; ctx.setLineDash([]);
-      for (let i = 0; i < n; i++) {
-        ctx.beginPath(); ctx.arc(X(s.x[i]), Y(s.y[i]), 5, 0, 6.2832); ctx.stroke();
+      return m === 99 ? 1 : m;
+    }
+
+    var guard = 0;
+    while (guard < 4) {
+      var r = minRatio();
+      if (r > 0.988 && r < 1.04) break; /* 已经基本铺满 */
+      var cur = parseFloat(main.style.zoom) || 1;
+      var next = Math.max(0.4, Math.min(docZoomCap(), cur * r));
+      if (Math.abs(next - cur) < 0.005) break;
+      main.style.zoom = next.toFixed(3);
+      guard++;
+    }
+    balanceDocGaps(cols, main);
+    /* 分配间距后若仍溢出（取整/重排误差），按剩余比例再微缩一次，确保零裁切 */
+    var r2 = minRatio();
+    if (r2 < 0.998) {
+      var cur2 = parseFloat(main.style.zoom) || 1;
+      main.style.zoom = Math.max(0.4, cur2 * r2 * 0.995).toFixed(3);
+      for (var c2 = 0; c2 < cols.length; c2++) cols[c2].style.rowGap = '10px';
+      balanceDocGaps(cols, main);
+    }
+  }
+
+  /* 富余高度均匀分给列内间距，铺满一屏、页面底部不留大片空白 */
+  function balanceDocGaps(cols, main) {
+    var z = parseFloat(main.style.zoom) || 1;
+    for (var i = 0; i < cols.length; i++) {
+      var col = cols[i], kids = col.children, n = kids.length;
+      if (n < 2) continue;
+      var H = col.getBoundingClientRect().height / z, sum = 0;
+      for (var j = 0; j < n; j++) sum += kids[j].getBoundingClientRect().height / z;
+      var gap = Math.max(10, Math.round((H - sum) / (n - 1)));
+      col.style.rowGap = gap + 'px';
+    }
+  }
+
+  function fitBox(sel) {
+    var m = document.querySelector(sel);
+    if (!m) return;
+    m.style.zoom = '';
+    var guard = 0;
+    while (guard < 4) {
+      var k = m.clientHeight / m.scrollHeight;
+      if (k >= 0.996 || k <= 0) break;
+      var cur = parseFloat(m.style.zoom) || 1;
+      var next = Math.max(0.4, Math.min(1, cur * k * 0.999));
+      if (Math.abs(next - cur) < 0.005) break;
+      m.style.zoom = next.toFixed(3);
+      guard++;
+    }
+  }
+
+  function pad2(n) { return n < 10 ? '0' + n : String(n); }
+  function stripStepNo(t) { return String(t || '').replace(/^第\s*\d+\s*步\s*[·.、:：]?\s*/, ''); }
+  function clip(s, n) {
+    s = String(s || '');
+    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  }
+
+  /* ---------------- 仿真台：参数控件 ---------------- */
+
+  function buildControls() {
+    var l = lab(state.key);
+    var box = $('controls');
+    box.innerHTML = l.ctl.map(function (c) {
+      var v = state.vals[c.k];
+      if (c.type === 'select') {
+        return '<div class="ctl">' +
+          '<label for="c_' + c.k + '">' + esc(c.label) + '</label>' +
+          '<div class="sel-wrap"><select id="c_' + c.k + '" data-k="' + c.k + '">' +
+          c.options.map(function (o) {
+            return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' +
+              esc(o[1]) + '</option>';
+          }).join('') +
+          '</select></div></div>';
       }
-    } else if (s.style === 'stem') {
-      ctx.lineWidth = n > 200 ? 1 : 1.5;
-      const withDots = n <= 200;
-      for (let i = 0; i < n; i++) {
-        const xx = X(s.x[i]), yy = Y(s.y[i]);
-        ctx.beginPath(); ctx.moveTo(xx, Y(0)); ctx.lineTo(xx, yy); ctx.stroke();
-        if (withDots) { ctx.beginPath(); ctx.arc(xx, yy, 2.1, 0, 6.2832); ctx.fill(); }
+      var pct = (Number(v) - c.min) / (c.max - c.min) * 100;
+      return '<div class="ctl">' +
+        '<label for="c_' + c.k + '">' + esc(c.label) + '<b id="v_' + c.k + '">' + fmtCtl(v) + '</b></label>' +
+        '<input type="range" id="c_' + c.k + '" data-k="' + c.k + '" min="' + c.min + '" max="' + c.max +
+        '" step="' + c.step + '" value="' + Number(v) + '" style="--p:' + pct + '%">' +
+        '</div>';
+    }).join('');
+
+    box.querySelectorAll('select').forEach(function (s) {
+      s.onchange = function () {
+        state.vals[s.dataset.k] = s.value;
+        persistVals();
+        scheduleCompute();
+      };
+    });
+    box.querySelectorAll('input[type=range]').forEach(function (r) {
+      r.oninput = function () {
+        var k = r.dataset.k;
+        var c = ctlOf(k);
+        var v = Number(r.value);
+        state.vals[k] = v;
+        var lab2 = $('v_' + k);
+        if (lab2) lab2.textContent = fmtCtl(v);
+        r.style.setProperty('--p', ((v - c.min) / (c.max - c.min) * 100) + '%');
+        scheduleCompute();
+      };
+      r.onchange = function () { persistVals(); };
+    });
+  }
+
+  function ctlOf(k) {
+    var list = lab(state.key).ctl;
+    for (var i = 0; i < list.length; i++) if (list[i].k === k) return list[i];
+    return { min: 0, max: 1, step: 0.1 };
+  }
+
+  function fmtCtl(v) {
+    var n = Number(v);
+    if (!isFinite(n)) return String(v);
+    return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, '');
+  }
+
+  function syncControls() {
+    lab(state.key).ctl.forEach(function (c) {
+      var node = $('c_' + c.k);
+      if (!node) return;
+      var v = state.vals[c.k];
+      if (c.type === 'select') node.value = String(v);
+      else {
+        node.value = Number(v);
+        node.style.setProperty('--p', ((Number(v) - c.min) / (c.max - c.min) * 100) + '%');
+        var lab2 = $('v_' + c.k);
+        if (lab2) lab2.textContent = fmtCtl(v);
       }
-    } else if (s.style === 'dots') {
-      for (let i = 0; i < n; i++) {
-        ctx.beginPath(); ctx.arc(X(s.x[i]), Y(s.y[i]), 2.4, 0, 6.2832); ctx.fill();
-      }
+    });
+    persistVals();
+  }
+
+  function persistVals() {
+    patchProgress(state.key, { vals: state.vals });
+  }
+
+  /* ---------------- 仿真台：接口 ---------------- */
+
+  function queryString() {
+    var parts = ['exp=' + encodeURIComponent(state.key)];
+    for (var k in state.vals) {
+      if (!Object.prototype.hasOwnProperty.call(state.vals, k)) continue;
+      parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(state.vals[k]));
+    }
+    return parts.join('&');
+  }
+
+  function scheduleCompute() {
+    if (state.loading) { drain = true; }
+    clearTimeout(computeTimer);
+    computeTimer = setTimeout(compute, 150);
+  }
+  var drain = false;
+
+  function compute() {
+    var seq = ++state.seq;
+    state.loading = true;
+    setStatus('computing');
+    var t0 = performance.now();
+    fetch('/api?' + queryString(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (seq !== state.seq) return;
+        state.lastMs = Math.round(performance.now() - t0);
+        state.loading = false;
+        if (!d || d.ok === false) {
+          state.error = (d && d.error) || '内核返回失败';
+          setStatus('error');
+          paintSimError();
+        } else {
+          state.error = null;
+          state.data = d;
+          setStatus('ok');
+          renderPayload();
+        }
+        if (drain) { drain = false; scheduleCompute(); }
+      })
+      .catch(function (e) {
+        if (seq !== state.seq) return;
+        state.loading = false;
+        state.error = '无法连接仓颉内核：' + (e && e.message ? e.message : e);
+        setStatus('offline');
+        paintSimError();
+      });
+  }
+
+  function setStatus(mode) {
+    var dot = $('statusDot'), txt = $('statusText');
+    dot.className = 'led';
+    if (mode === 'ok') { dot.classList.add('ok'); txt.textContent = '仓颉内核 · 已连接'; }
+    else if (mode === 'computing') { dot.classList.add('busy'); txt.textContent = '仓颉内核 · 计算中…'; }
+    else if (mode === 'error') { dot.classList.add('bad'); txt.textContent = '仓颉内核 · 参数不合法'; }
+    else { dot.classList.add('bad'); txt.textContent = '仓颉内核 · 未连接'; }
+    var tag = $('engineTag');
+    if (tag) {
+      tag.hidden = !(mode === 'ok' || mode === 'computing');
+      tag.textContent = mode === 'computing' ? '计算中…' : '引擎响应 ' + state.lastMs + ' ms';
+    }
+  }
+
+  /* ---------------- 仿真台：渲染 ---------------- */
+
+  function renderPayload() {
+    var d = state.data;
+    var l = lab(state.key);
+    $('simNum').textContent = l.num;
+    $('expTitle').textContent = '实验' + l.num + ' · ' + (d.guide ? d.guide.title : l.name);
+    $('expDesc').textContent = l.desc;
+
+    var main = [], sub = [];
+    (d.series || []).forEach(function (s) {
+      s.x = s.x || s.xs || [];
+      s.y = s.y || s.ys || [];
+      if (s.panel === 1) sub.push(s); else main.push(s);
+    });
+
+    var mainName = dominantName(main);
+    $('mainChartTitle').textContent = mainName || '时域波形';
+    $('mainCard').classList.toggle('field', !!heatLabelOf(main));
+    $('mainChartAxes').textContent = (d.xlabel || 't') + ' → ' + (d.ylabel || 'x');
+    var dbMain = /谱|幅频|相频|\|X\|/.test(mainName || '') && /^(line|stem|dots)$/.test(mainStyle(main));
+    $('btnDbMain').hidden = !dbMain;
+
+    Charts.render($('mainChart'), main, {
+      key: state.key + '|' + seriesSig(main),
+      xlabel: d.xlabel || 't', ylabel: d.ylabel || 'x',
+      xUnit: unitOf(d.xlabel), yUnit: '',
+      dbable: dbMain, accent: '#2563eb', heatLabel: heatLabelOf(main), aspectEqual: !!heatLabelOf(main)
+    });
+
+    if (sub.length) {
+      $('subCard').hidden = false;
+      $('subCard').classList.toggle('field', !!heatLabelOf(sub));
+      var subName = dominantName(sub);
+      $('subChartTitle').textContent = subName || '副图';
+      $('subChartAxes').textContent = (d.xlabel2 || '') + ' → ' + (d.ylabel2 || '');
+      var dbSub = /谱|幅频|相频|\|X\||频率响应/.test(subName || '') && /^(line|stem|dots)$/.test(mainStyle(sub));
+      $('btnDbSub').hidden = !dbSub;
+      Charts.render($('subChart'), sub, {
+        key: state.key + '|' + seriesSig(sub),
+        xlabel: d.xlabel2 || '', ylabel: d.ylabel2 || '',
+        xUnit: unitOf(d.xlabel2), yUnit: '',
+        dbable: dbSub, accent: '#0891b2', heatLabel: heatLabelOf(sub), aspectEqual: !!heatLabelOf(sub)
+      });
     } else {
-      ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      ctx.beginPath();
-      // 下采样，避免超长数组造成绘制卡顿
-      const step = Math.max(1, Math.floor(n / 3000));
-      let started = false;
-      for (let i = 0; i < n; i += step) {
-        const xx = X(s.x[i]), yy = Y(s.y[i]);
-        if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
-      }
-      if (step > 1) ctx.lineTo(X(s.x[n - 1]), Y(s.y[n - 1]));
-      ctx.stroke();
+      $('subCard').hidden = true;
     }
-  });
-}
 
-/* ---------- 操作 ---------- */
-document.getElementById('btnReset').onclick = () => { state = defaults(); buildControls(); load(); };
-document.getElementById('btnExport').onclick = () => {
-  if (!lastData) return;
-  const blob = new Blob([JSON.stringify(lastData, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `cjsim_${current.key}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-};
-window.addEventListener('resize', () => { if (lastData) render(lastData); });
+    paintMetrics(d.metrics || []);
+    paintHints(d.hints || []);
+    paintGuide(d.guide);
+    paintDoc();
+    paintProgress();
+    paintNav();
 
-/* ---------- 引导与说明相关交互 ---------- */
-document.getElementById('btnApply').onclick = () => applyStep();
-document.getElementById('btnNext').onclick = () => gotoStep(stepIdx + 1, true);
-document.getElementById('btnPrev').onclick = () => gotoStep(stepIdx - 1, true);
-document.getElementById('btnHelp').onclick = () => showHelp(true);
-document.getElementById('btnCloseHelp').onclick = () => closeModal('helpModal');
-document.getElementById('btnStart').onclick = () => {
-  if (document.getElementById('chkNoMore').checked) localStorage.setItem('cjsim_help_v2', 'off');
-  closeModal('helpModal');
-};
-document.getElementById('btnPath').onclick = () => showPath();
-document.getElementById('btnClosePath').onclick = () => closeModal('pathModal');
-document.getElementById('btnClosePath2').onclick = () => closeModal('pathModal');
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { closeModal('helpModal'); closeModal('pathModal'); }
-});
+    fitSimPanels();
+    setTimeout(fitSimPanels, 140);
 
-buildNav();
-resetGuidePanel();
-// 支持深链接：?exp=transform&view=lt&sig=dsin 可直接打开指定实验与参数
-const initU = new URLSearchParams(location.search);
-const initExp = initU.get('exp');
-if (initExp && EXPS.some(e => e.key === initExp)) current = EXPS.find(e => e.key === initExp);
-state = defaults();
-current.ctl.forEach(c => { if (initU.has(c.k)) state[c.k] = initU.get(c.k); });
-buildNav();
-document.getElementById('expTitle').textContent = `实验${current.num} · ${current.name}`;
-document.getElementById('expDesc').textContent = current.desc;
-buildControls();
-load();
-// 首次进入自动展示三步上手引导；深链接带 help=0 时直接进实验（便于答辩/截图）
-if (initU.get('help') !== '0') showHelp(false);
+    // 深链（?page=sim&step=n）：首次拿到引导数据后自动套用该步参数
+    if (state.pendingStep && d.guide && d.guide.steps[state.step]) {
+      state.pendingStep = false;
+      var stepObj = d.guide.steps[state.step];
+      if (stepObj.preset) { applyPreset(stepObj.preset); compute(); }
+    }
+  }
+
+  function mainStyle(list) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].style !== 'vline') return list[i].style;
+    }
+    return 'line';
+  }
+
+  function dominantName(list) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].style !== 'vline' && list[i].style !== 'pole' && list[i].style !== 'zero') return list[i].name;
+    }
+    return list[0] ? list[0].name : '';
+  }
+
+  function seriesSig(list) {
+    return list.map(function (s) { return s.name + ':' + s.style; }).join('|');
+  }
+
+  function heatLabelOf(list) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].style === 'heat') {
+        if (state.key === 'state') return '速度模长';
+        if (/z 平面/.test(list[i].name)) return '|X(z)|';
+        if (/s 平面/.test(list[i].name)) return '|X(s)|';
+        return '|X|';
+      }
+    }
+    return '';
+  }
+
+  function unitOf(label) {
+    var m = String(label || '').match(/\(([^)]+)\)/);
+    return m ? m[1] : '';
+  }
+
+  function paintMetrics(list) {
+    var box = $('metrics');
+    var names = {};
+    box.innerHTML = '';
+    list.forEach(function (m) {
+      if (names[m.k]) return;
+      names[m.k] = 1;
+      var card = document.createElement('div');
+      card.className = 'metric';
+      card.innerHTML = '<span class="m-k">' + esc(m.k) + '</span>' +
+        '<b class="m-v">' + Charts.fmtValue(m.v) + '</b>';
+      box.appendChild(card);
+    });
+    if (!list.length) box.innerHTML = '<div class="metric empty">本实验暂无量化指标</div>';
+  }
+
+  function paintHints(list) {
+    var card = $('hintCard');
+    var body = $('hintList');
+    if (!card || !body) return;
+    if (!list.length) { card.hidden = true; return; }
+    card.hidden = false;
+    body.innerHTML = list.map(function (h) {
+      return '<li>' + esc(h) + '</li>';
+    }).join('');
+    /* 矮屏（768/720）上提示条高度受限：整体微缩而不是裁切/隐藏滚动 */
+    body.style.zoom = '';
+    var box = body.parentNode;
+    if (box && body.scrollHeight > box.clientHeight && box.clientHeight > 0) {
+      var z = Math.max(0.72, (box.clientHeight - 3) / body.scrollHeight);
+      body.style.zoom = z.toFixed(3);
+      box.style.overflow = 'hidden';
+    }
+  }
+
+  /* ---------------- 引导 ---------------- */
+
+  function paintGuide(g) {
+    if (!g) { $('stepTitle').textContent = '引导数据缺失'; return; }
+    var steps = g.steps || [];
+    var i = Math.min(state.step, steps.length - 1);
+    state.step = i;
+    var p = expProgress(state.key);
+
+    $('guideProgress').textContent = '第 ' + (i + 1) + ' / ' + steps.length + ' 步';
+    $('guideBar').style.width = ((i + 1) / steps.length * 100) + '%';
+
+    $('stepStrip').innerHTML = steps.map(function (s, k) {
+      var ok = (p.done || []).indexOf(k + 1) >= 0;
+      return '<button class="step-dot' + (k === i ? ' current' : '') + (ok ? ' done' : '') +
+        '" data-i="' + k + '" title="' + esc(stripStepNo(s.title)) + '">' + (ok ? '✓' : pad2(k + 1)) + '</button>';
+    }).join('');
+    $('stepStrip').querySelectorAll('.step-dot').forEach(function (b) {
+      b.onclick = function () { gotoStep(Number(b.dataset.i)); };
+    });
+
+    var s = steps[i];
+    $('stepNo').textContent = pad2(i + 1);
+    $('stepTitle').textContent = stripStepNo(s.title);
+    $('stepText').textContent = s.text;
+
+    var eks = presetKeys(s.preset || '');
+    $('stepDo').hidden = !s.expect;
+    $('stepDoText').textContent = s.expect ? '把参数调整到本步状态后，先看图、再看指标，最后回到下面这条判据上核对。' : '';
+    $('stepExpect').textContent = s.expect || '本步无硬性判据，以图上的现象为准。';
+
+    if (eks.length) {
+      $('stepPreset').hidden = false;
+      $('presetChips').innerHTML = eks.map(function (kv) {
+        var c = ctlOf(kv[0]);
+        var label = c.label || kv[0];
+        var val = kv[1];
+        if (c.type === 'select') {
+          (c.options || []).forEach(function (o) { if (String(o[0]) === String(val)) val = o[1]; });
+        }
+        return '<span class="pchip"><i>' + esc(label) + '</i>' + esc(val) + '</span>';
+      }).join('');
+    } else {
+      $('stepPreset').hidden = true;
+    }
+
+    var pset = p.done || [];
+    $('btnDone').textContent = pset.indexOf(i + 1) >= 0 ? '已标记 ✓' : '标记完成';
+    $('btnDone').classList.toggle('done', pset.indexOf(i + 1) >= 0);
+    $('btnPrev').disabled = i === 0;
+    $('btnNext').disabled = i === steps.length - 1;
+    syncUrl();
+  }
+
+  function presetKeys(preset) {
+    var out = [];
+    String(preset || '').split('&').forEach(function (pair) {
+      if (!pair) return;
+      var i = pair.indexOf('=');
+      if (i < 0) return;
+      var k = pair.slice(0, i);
+      if (k === 'sub') return;             // sub 只切换后端视图，不当作参数展示
+      out.push([k, decodeURIComponent(pair.slice(i + 1))]);
+    });
+    return out;
+  }
+
+  function gotoStep(i) {
+    var steps = (state.data && state.data.guide ? state.data.guide.steps : []) || [];
+    if (!steps.length) return;
+    i = Math.max(0, Math.min(steps.length - 1, i));
+    state.step = i;
+    if (state.view !== 'sim') setView('sim');
+    patchProgress(state.key, { step: i });
+    paintGuide(state.data.guide);
+    var s = steps[i];
+    if (s.preset) {
+      applyPreset(s.preset);
+      compute();
+      toast('已按第 ' + (i + 1) + ' 步参数重算');
+    }
+  }
+
+  function markDone() {
+    var p = expProgress(state.key);
+    var done = (p.done || []).slice();
+    var n = state.step + 1;
+    var at = done.indexOf(n);
+    if (at >= 0) done.splice(at, 1); else done.push(n);
+    patchProgress(state.key, { done: done });
+    paintGuide(state.data.guide);
+    if (at < 0) toast('第 ' + n + ' 步已标记完成');
+  }
+
+  /* ---------------- 提示气泡 ---------------- */
+
+  var toastTimer = 0;
+  function toast(msg) {
+    var t = $('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+
+  /* ---------------- 启动与事件 ---------------- */
+
+  function selectExp(key, view) {
+    if (!key) return;
+    state.key = key;
+    state.vals = defaultsOf(key);
+    var p = expProgress(key);
+    state.step = Math.min(p.step || 0, (lab(key).stepCount || 1) - 1);
+    paintNav();
+    buildControls();
+    if (view) setView(view);
+    compute();
+    if (view !== 'sim') {
+      // 讲义页也依赖 payload（guide）
+      state.data = null;
+    }
+  }
+
+  function paintSimError() {
+    var box = $('metrics');
+    if (box) {
+      box.innerHTML = '<div class="metric error"><span class="m-k">' + esc(state.error || '计算失败') +
+        '</span><b class="m-v">检查参数范围</b></div>';
+    }
+  }
+
+  function bind() {
+    document.querySelectorAll('.tab').forEach(function (t) {
+      t.onclick = function () { setView(t.dataset.view); };
+    });
+    $('btnHeroSim').onclick = function () { setView('sim'); };
+    if ($('btnHeroDoc')) $('btnHeroDoc').onclick = function () { setView('doc'); };
+    if ($('btnDocSim')) $('btnDocSim').onclick = function () { gotoStep(expProgress(state.key).step || 0); };
+    if ($('btnDocSim2')) $('btnDocSim2').onclick = function () { gotoStep(expProgress(state.key).step || 0); };
+    $('btnSimDoc').onclick = function () { setView('doc'); };
+    $('btnDocPrev').onclick = function () { selectExp(LABS[(idxOf(state.key) + LABS.length - 1) % LABS.length].key, 'doc'); };
+    $('btnDocNext').onclick = function () { selectExp(LABS[(idxOf(state.key) + 1) % LABS.length].key, 'doc'); };
+
+    $('btnPrev').onclick = function () { gotoStep(state.step - 1); };
+    $('btnNext').onclick = function () { gotoStep(state.step + 1); };
+    $('btnApply').onclick = function () {
+      var s = state.data && state.data.guide ? state.data.guide.steps[state.step] : null;
+      if (!s || !s.preset) { toast('本步无需改参数'); return; }
+      applyPreset(s.preset);
+      compute();
+      toast('已应用第 ' + (state.step + 1) + ' 步参数');
+    };
+    $('btnDone').onclick = markDone;
+    $('btnReset').onclick = function () {
+      state.vals = defaultsOfReset(state.key);
+      syncControls();
+      buildControls();
+      compute();
+      toast('已恢复默认参数');
+    };
+
+    $('btnResetMain').onclick = function () { Charts.resetZoom($('mainChart')); };
+    $('btnResetSub').onclick = function () { Charts.resetZoom($('subChart')); };
+    $('btnDbMain').onclick = function () {
+      Charts.setDb($('mainChart'), !Charts.dbEnabled($('mainChart')));
+      $('btnDbMain').classList.toggle('on', Charts.dbEnabled($('mainChart')));
+    };
+    $('btnDbSub').onclick = function () {
+      Charts.setDb($('subChart'), !Charts.dbEnabled($('subChart')));
+      $('btnDbSub').classList.toggle('on', Charts.dbEnabled($('subChart')));
+    };
+
+    $('btnShot').onclick = saveImage;
+    $('btnExport').onclick = exportJson;
+
+    $('btnHelp').onclick = function () { showHelp(true); };
+    $('btnCloseHelp').onclick = function () { showHelp(false); };
+    $('btnStart').onclick = function () {
+      if ($('chkNoMore').checked) localStorage.setItem('sigsyslab.helpSeen', '1');
+      showHelp(false);
+    };
+    $('helpModal').addEventListener('click', function (e) {
+      if (e.target.id === 'helpModal') showHelp(false);
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { showHelp(false); return; }
+      if (state.view !== 'sim') return;
+      if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+      if (e.key === 'ArrowLeft') { gotoStep(state.step - 1); }
+      if (e.key === 'ArrowRight') { gotoStep(state.step + 1); }
+      var n = Number(e.key);
+      if (n >= 1 && n <= 9 && LABS[n - 1]) selectExp(LABS[n - 1].key, 'sim');
+    });
+
+    window.addEventListener('resize', function () {
+      Charts.redraw($('mainChart'));
+      Charts.redraw($('subChart'));
+      fitDocMain();
+      fitRail();
+      fitSimPanels();
+    });
+    fitRail();
+    setTimeout(fitRail, 260);
+  }
+
+  function defaultsOfReset(key) {
+    var out = {};
+    lab(key).ctl.forEach(function (c) { out[c.k] = c.def; });
+    return out;
+  }
+
+  function showHelp(on) {
+    var m = $('helpModal');
+    m.hidden = !on;
+    document.body.classList.toggle('modal-open', on);
+  }
+
+  function saveImage() {
+    var parts = [];
+    var main = $('mainChart'), sub = $('subChart');
+    var mimg = Charts.snapshot(main);
+    if (!mimg) return;
+    var load = function (src) {
+      return new Promise(function (res) {
+        var im = new Image();
+        im.onload = function () { res(im); };
+        im.src = src;
+      });
+    };
+    var list = sub && !$('subCard').hidden ? [main, sub] : [main];
+    Promise.all(list.map(function (c) { return load(Charts.snapshot(c)); })).then(function (imgs) {
+      var pad = 28, head = 34, gap = 18;
+      var width = Math.max.apply(null, imgs.map(function (i) { return i.width; })) + pad * 2;
+      var height = head + imgs.reduce(function (a, i) { return a + i.height + gap; }, pad);
+      var cv = document.createElement('canvas');
+      cv.width = width; cv.height = height;
+      var ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '600 15px "Segoe UI", "Microsoft YaHei", sans-serif';
+      ctx.fillText($('expTitle').textContent, pad, 22);
+      var y = head;
+      imgs.forEach(function (im) { ctx.drawImage(im, pad, y); y += im.height + gap; });
+      var a = document.createElement('a');
+      a.href = cv.toDataURL('image/png');
+      a.download = 'SigSysLab-' + lab(state.key).num + '-' + lab(state.key).name + '.png';
+      a.click();
+      toast('已导出当前视图 PNG');
+    });
+  }
+
+  function exportJson() {
+    if (!state.data) { toast('还没有可导出的结果'); return; }
+    var g = state.data.guide || {};
+    var p = expProgress(state.key);
+    var payload = {
+      platform: 'SigSysLab',
+      exportedAt: new Date().toISOString(),
+      experiment: { key: state.key, num: lab(state.key).num, title: g.title || lab(state.key).name },
+      params: state.vals,
+      metrics: state.data.metrics,
+      hints: state.data.hints,
+      seriesMeta: (state.data.series || []).map(function (s) {
+        return { name: s.name, style: s.style, panel: s.panel, points: (s.x || []).length };
+      }),
+      guide: { currentStep: state.step + 1, stepsDone: (p.done || []).sort(function (a, b) { return a - b; }) },
+      engineResponseMs: state.lastMs
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'SigSysLab-' + lab(state.key).num + '-result.json';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    toast('已导出结果 JSON');
+  }
+
+  /* ---------------- 初始化 ---------------- */
+
+  function boot() {
+    el.nav = $('nav');
+    Charts.mount($('mainChart'), { legend: $('mainLegend'), probe: makeProbe($('mainWrap')) });
+    Charts.mount($('subChart'), { legend: $('subLegend'), probe: makeProbe($('subWrap')) });
+
+    var q = new URLSearchParams(location.search);
+    var key = q.get('exp');
+    if (!LABS.some(function (l) { return l.key === key; })) key = 'signal';
+    var view = q.get('page');
+    if (['home', 'doc', 'sim'].indexOf(view) < 0) view = 'home';
+    var stepQ = parseInt(q.get('step'), 10);
+
+    state.key = key;
+    state.vals = defaultsOf(key);
+    var p = expProgress(key);
+    state.step = isFinite(stepQ) ? Math.max(0, stepQ - 1) : (p.step || 0);
+
+    buildControls();
+    paintNav();
+    paintPath();
+    paintProgress();
+    $('kpiSteps').textContent = totalSteps();
+    $('kpiMinutes').textContent = LABS.reduce(function (a, l) { return a + (l.minutes || 0); }, 0);
+    bind();
+    setView(view);
+
+    if (!localStorage.getItem('sigsyslab.helpSeen') && !location.search) showHelp(true);
+
+    compute();
+    if (view === 'sim' && isFinite(stepQ)) state.pendingStep = true;
+  }
+
+  function makeProbe(wrap) {
+    var d = document.createElement('div');
+    d.className = 'probe';
+    d.hidden = true;
+    wrap.appendChild(d);
+    return d;
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

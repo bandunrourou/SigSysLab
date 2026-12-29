@@ -1,0 +1,68 @@
+{
+  "id": "/?source=pwa",
+  "name": "SigSysLab · 信号与系统虚拟仿真平台",
+  "short_name": "SigSysLab",
+  "description": "仓颉（Cangjie）数值内核驱动的《信号与系统》虚拟仿真教学平台：9 个实验、54 步引导、实时绘图。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "/?page=home&source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f4f7fb",
+  "theme_color": "#1d4ed8",
+  "categories": ["education", "productivity", "utilities"],
+  "prefer_related_applications": false,
+  "launch_handler": { "client_mode": "navigate-existing" },
+  "handle_links": "preferred",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "总览",
+      "short_name": "总览",
+      "description": "九个实验的学习路径与进度",
+      "url": "/?page=home&source=pwa-shortcut",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "实验讲义",
+      "short_name": "讲义",
+      "description": "目标、公式、判据与常见误区",
+      "url": "/?exp=signal&page=doc&source=pwa-shortcut",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "仿真台",
+      "short_name": "仿真",
+      "description": "调参数、看波形、按步核对",
+      "url": "/?exp=state&page=sim&step=3&source=pwa-shortcut",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

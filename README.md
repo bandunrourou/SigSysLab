@@ -2,306 +2,266 @@
 
 # 信号与系统虚拟仿真实验平台
 
-**Signals & Systems Lab**
+**SigSysLab — Signals & Systems Virtual Lab**
 
 基于 **仓颉编程语言（Cangjie 1.0.6）** 的《信号与系统》交互式仿真教学平台
 
-![Cangjie](https://img.shields.io/badge/Cangjie-1.0.6-blue) ![Release](https://img.shields.io/badge/Release-v1.0.0-brightgreen) ![Self--test](https://img.shields.io/badge/Self--test-25%2F25-green) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-orange)
+![Cangjie](https://img.shields.io/badge/Cangjie-1.0.6-blue) ![Release](https://img.shields.io/badge/Release-v1.0.6-brightgreen) ![Self--test](https://img.shields.io/badge/Self--test-25%2F25-green) ![One--screen](https://img.shields.io/badge/UI-%E4%B8%80%E5%B1%8F%E6%97%A0%E6%BB%9A%E5%8A%A8%E6%9D%A1-9cf) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-orange)
 
 </div>
 
-> **最新版本 [v1.0.0 Release](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.0)** ·
-> [下载 Windows x64 绿色包（zip）](https://github.com/bandunrourou/SigSysLab/releases/download/v1.0.0/SigSysLab-v1.0.0-win64.zip) ·
-> [GitCode 镜像 Release](https://gitcode.com/bandun/SigSysLab/releases/v1.0.0) ·
-> SHA-256 `95418bbb3793007675fa09e6806b9286f558e52e466acea25b47cc5f67071073`
+> **最新版本 [v1.0.6 Release](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.6)** ·
+> [下载 Windows x64 绿色包（zip，2.4 MB）](https://github.com/bandunrourou/SigSysLab/releases/download/v1.0.6/SigSysLab-v1.0.6-win64.zip) ·
+> [GitCode 镜像 Release](https://gitcode.com/bandun/SigSysLab/releases/v1.0.6) ·
+> SHA-256 `78545f3736de25083c60c41bf19cfe92cb6824b26f888b0b76d2730488e5ca62`
 
 <p align="center">
-  <img src="docs/social_preview.png" alt="信号与系统虚拟仿真实验平台预览" width="960">
+  <img src="docs/shot-home.png" alt="SigSysLab 总览页" width="960">
 </p>
 
 ---
 
-数值内核、HTTP 服务与实验调度全部由仓颉编写，浏览器端仅负责 Canvas 绘图与交互：**无第三方前端框架、无数据库、无 CDN、无运行时外部图片文件**。
+数值内核、HTTP 服务与实验调度全部由仓颉编写，浏览器端只负责 Canvas 绘图与交互：**无第三方前端框架、无数据库、无 CDN、无外部图片文件**。三视图（总览 / 实验讲义 / 仿真台）在 1280×720 至 2560×1440 的常见分辨率下均**一屏显示、无滚动条**。
 
-| 仿真实验 | 引导书 | 内核自检 | 实验报告 |
+| 仿真实验 | 分步引导 | 内核自检 | 实验报告 |
 | :---: | :---: | :---: | :---: |
-| **9 个**（205 分钟学习路径） | **54 步** / 27 道思考题 / 61 条参数说明 / 27 条常见误区 | **25 项**，全部通过 | **9 份** docx，共 63 张实拍截图 |
+| **9 个**（205 分钟学习路径） | **54 步** / 27 道思考题 / 62 条参数说明 / 27 条常见误区 | **25 项**，全部通过 | **9 份** docx，共 63 张运行截图 |
 
 ## 目录
 
-- [项目亮点](#highlights)
+- [v1.0.6 更新要点](#changelog)
 - [快速开始](#quick-start)
 - [实验清单](#experiments)
 - [系统架构](#architecture)
 - [目录结构](#structure)
-- [使用指南](#usage)
+- [界面与交互](#usage)
 - [引导与学习路径](#guides)
-- [实验报告示例](#reports)
-- [自检与质量保障](#quality)
+- [HTTP API 与命令行](#api)
+- [构建与自检](#quality)
 - [已知限制与维护约定](#conventions)
 - [许可证](#license)
 
-<a id="highlights"></a>
+<a id="changelog"></a>
 
-## 项目亮点
+## v1.0.6 更新要点
 
-- **纯仓颉数值内核**：FFT/DFT、卷积、滤波、采样重建、FT/LT/ZT、状态空间 RK4 等全部在服务端实时计算，前端不做数值运算。
-- **零依赖离线运行**：前端三件套以 Base64 内嵌进主程序，校徽以 `data:image/png;base64` 内嵌；发布包只需 4 个文件，空白 Windows 电脑双击即用。
-- **分步引导式教学**：9 个实验、54 个操作步骤，每步自带一键参数预设、预期现象、思考题与常见误区。
-- **指标可定量核对**：每份实验报告附理论推导与实测指标对照，63 张截图均采自运行中的引擎页面。
-- **工程化保障**：MIT 许可证、`scripts/verify_repo.py` 一致性校验与 GitHub Actions CI。
+本次以「**看得清、装得下、算得快**」为主线，重做界面布局与内核热路径：
+
+1. **全分辨率一屏适配**：三个视图都取消了滚动条，改为「高度链 + 多栏流 + 按比例微缩」；新增 1600 / 1900 以上大屏档、≤780 像素矮屏档，1400 以下另设紧凑档。实测 1280×720、1366×768、1440×900、1600×900、1680×1050、1920×1080、2560×1440 七种尺寸的溢出量全部为 0。
+2. **总览页版式重做**：标题区与 KPI 卡片重新排布，hero 高度、字号、行高按屏高分级（`clamp` 阶梯），大屏不再出现大片空白与折行。
+3. **实验 04 新增「显示周期数」**：参数面板在「方波占空比」下方增加 1–10 的周期数滑杆，只改变时间轴铺开的周期个数，谐波系数与量化指标保持不变；讲义「参数速查」与第 3 步观察指引同步更新。
+4. **内核性能优化**：吉布斯合成改为「先合成一个周期，再按周期平铺」，并修掉最大超调计算里的重复求峰值（原为 O(n²)）；`K=60 & 周期数=10` 的单次请求从 **1417 ms 降到 31 ms**。曲线数组改为字节缓冲直写 JSON，9 个实验的输出精度（6 位小数）与体积保持不变。
+5. **界面精简**：移除首页三处装饰块、讲义页「引导路线」与右上角行动按钮；仿真台「标记完成」与「上一步」统一为 ghost 按钮并归位到「应用此步参数」下方；修复「仿真台切回讲义后内容挤成一团」的缩放比残留问题。
+6. **PWA 与无边框窗口**：新增 `manifest.webmanifest`、Service Worker 与图标，`run.ps1` 默认以 Edge/Chrome 应用窗口打开（无地址栏 / 标签栏 / 收藏栏），`-Kiosk` 可全屏教学演示。
+7. **一键运行脚本**：`run.cmd` 双击即用，`run.ps1` 支持 `-Rebuild`（重打包前端并编译）、`-Port`、`-NoBrowser`、`-TabMode`、`-Kiosk`、`-Stop`，自动探测端口与增量编译。
 
 <a id="quick-start"></a>
 
 ## 快速开始
 
-### 方式 A：绿色发布包（推荐）
+### 方式 A：绿色发布包（推荐，零依赖）
 
-适用于未安装仓颉工具链的 Windows x64 电脑，**无需联网**。下载 `SigSysLab-v1.0.0-win64.zip` 并解压，保持以下 4 个文件在同一目录：
+适用于未安装仓颉工具链的 Windows x64 电脑，**无需联网**。解压 `SigSysLab-v1.0.6-win64.zip` 后目录内共 6 个文件：
 
-```text
-dist/信号与系统虚拟仿真实验平台/
-├── 信号与系统虚拟仿真实验平台.exe   主程序（前端资源已内嵌）
-├── libcangjie-runtime.dll         仓颉运行时
-├── libboundscheck.dll             仓颉运行时
-└── 启动.bat                       双击启动
+```
+SigSysLab-v1.0.6-win64/
+├─ SigSysLab.exe              主程序（内核 + HTTP + 内嵌前端）
+├─ libcangjie-runtime.dll     仓颉运行时，必须与 exe 同目录
+├─ libboundscheck.dll         仓颉运行时依赖
+├─ 启动.bat                    双击启动：最小化起服务 + 自动开浏览器
+├─ 使用说明.txt                端口、入口链接、常见问题
+└─ LICENSE
 ```
 
-双击 `启动.bat`，将最小化启动本地服务并自动打开浏览器；也可手动执行 `信号与系统虚拟仿真实验平台.exe serve 8770`，然后访问 <http://127.0.0.1:8770/>。
+双击 **`启动.bat`**，浏览器会自动打开 `http://127.0.0.1:8771/`。关闭服务：在任务管理器中结束 `SigSysLab.exe` 即可。
 
-> 无需配置 `PATH`、无需 `web/` 目录、无需外部图片文件；关闭最小化的服务窗口即停止服务。发布包 SHA-256 见页首，同目录附 `.sha256` 校验文件。
+### 方式 B：源码运行（需仓颉工具链）
 
-### 方式 B：从源码构建
+```powershell
+# 需要 cjc / cjpm 1.0.6 已在 PATH 中
+cd D:\wbSpace\SigSysLab
 
-前置条件：仓颉 1.0.6 工具链（`CANGJIE_HOME` 与 `cjpm` / `cjc` 可用）；Node.js 仅用于可选的 `node --check web/app.js` 语法检查。
-
-```bash
-cjpm build -o cjsim                        # 产物：target/release/bin/cjsim.exe
-./target/release/bin/cjsim.exe selftest     # 25 项数值自检
-./target/release/bin/cjsim.exe serve 8770   # 启动服务
+.\run.ps1                       # 增量编译 → 起服务（8771）→ 应用窗口打开
+.\run.ps1 -Rebuild              # 强制重打包 web/ → src/web_assets.cj 并完整编译
+.\run.ps1 -Port 8780            # 换端口
+.\run.ps1 -NoBrowser            # 只起服务
+.\run.ps1 -TabMode              # 用普通浏览器标签页打开（默认应用窗口）
+.\run.ps1 -Kiosk                # 全屏无边框（连标题栏都没有）
+.\run.ps1 -Stop                 # 停止服务
 ```
 
-服务启动后访问 <http://127.0.0.1:8770/>。
+双击 `run.cmd` 等价于 `.\run.ps1`。手工构建：`.\tools\build_assets.ps1` 生成 `src/web_assets.cj`，再 `cjpm build`，产物在 `target\release\bin\main.exe`。
 
-> 开发调试时若希望修改 `web/` 立即生效，可指定外部静态目录：
-> `./target/release/bin/cjsim.exe serve 8770 ./web`
-> 该目录优先于内嵌资源，未命中时自动回退内嵌版本。
+> `run.ps1` 必须保存为 **UTF-8 with BOM**：否则 Windows PowerShell 5.1 会按 ANSI 解码中文注释而报“数组索引表达式丢失”。
 
 <a id="experiments"></a>
 
 ## 实验清单
 
-| 编号 | `exp` | 实验名称 | 难度 | 时长 | 主要内容 |
-| :--- | :--- | :--- | :---: | :---: | :--- |
-| 01 | `signal` | 典型信号与基本运算 | 入门 | 15 min | 尺度、时移、反转、微积分、叠加、相乘六种运算 |
-| 02 | `convolution` | 卷积与 LTI 系统响应 | 基础 | 20 min | 卷积和 / 卷积积分、冲激响应、线性时不变性 |
-| 03 | `fourier` | FFT 频谱分析与窗函数 | 核心 | 25 min | DFT / FFT、Parseval、加窗与谱泄漏 |
-| 04 | `gibbs` | 傅里叶级数与吉布斯现象 | 进阶 | 20 min | 谐波叠加、截断与吉布斯振铃 |
-| 05 | `filter` | 滤波器与频率响应 | 进阶 | 25 min | FIR / IIR 设计、零极点、幅频相频 |
-| 06 | `sampling` | 采样定理与信号重建 | 核心 | 25 min | 采样、混叠、sinc 重建、量化 |
-| 07 | `modulation` | 幅度调制与频谱搬移 | 综合 | 20 min | AM 调制、载波、频谱搬移与解调 |
-| 08 | `transform` | 三大变换域（FT / LT / ZT） | 进阶 | 25 min | 常见信号的 FT / LT / ZT 变换域图、ROC、s / z 平面热力图 |
-| 09 | `state` | 状态空间与状态轨迹 | 进阶 | 30 min | 相平面轨迹、零输入 / 零状态分解、模态与特征值、状态反馈极点配置 |
+| # | 实验 | 核心算法 | 步骤 | 时长 | 主要可调参数 |
+| :--: | --- | --- | :--: | :--: | --- |
+| 01 | 典型信号与基本运算 | 阶跃/冲激/正弦/指数、时移/反褶/尺度变换 | 6 | 15 min | 信号类型、幅值、频率、时移、尺度 |
+| 02 | 卷积与 LTI 系统响应 | 离散卷积、冲激响应、零状态响应 | 5 | 20 min | 两路信号、系统长度、卷积核 |
+| 03 | FFT 频谱分析与窗函数 | FFT/DFT、幅度/相位谱、窗函数旁瓣 | 6 | 25 min | 频率、采样点数、窗型、对数谱 |
+| 04 | 傅里叶级数与吉布斯现象 | 傅里叶系数、有限项合成、超调量 | 5 | 20 min | 波形（方波/三角/锯齿）、谐波项数 K、占空比、**显示周期数** |
+| 05 | 滤波器与频率响应 | FIR 窗函数法、RC/谐振器 IIR、\|H(f)\| | 6 | 25 min | 滤波类型、阶数、截止频率、窗型、极点半径 |
+| 06 | 采样定理与信号重建 | 采样、量化、sinc/零阶保持重建、混叠 | 6 | 25 min | 信号频率、采样率、采样点数、量化位数、重建核半宽 |
+| 07 | 幅度调制与频谱搬移 | DSB/AM、载波、频谱搬移、包络检波 | 5 | 20 min | 基带频率、载波频率、调制度、采样率 |
+| 08 | 三大变换域（FT / LT / ZT） | 傅里叶/拉普拉斯/Z 变换、零极点、ROC、热力图 | 7 | 25 min | 变换域、阻尼、极点半径、频率/复平面范围 |
+| 09 | 状态空间与状态轨迹 | 状态方程、RK4 数值积分、能控/能观、相平面 | 8 | 30 min | A 矩阵元素、输入方式、初值、反馈增益、时间跨度 |
 
-实验九包含 4 个视图，可通过 `view=traj`、`view=decomp`、`view=modal`、`view=feedback` 切换；内核采用二阶能控标准型 `A=[[0,1],[-a₀,-a₁]]`、`B=[0,1]ᵀ`、`C=[b₀,b₁]`，对应传递函数 `H(s)=(b₁s+b₀)/(s²+a₁s+a₀)`，以四阶 RK4 积分求解 `ẋ=Ax+Bu`。
+每个实验都有 **实验讲义**（目标 / 预备知识 / 核心公式 / 原理解读 / 观察提示 / 结论判据 / 常见误区 / 参数速查 / 思考题）与 **仿真台**（参数面板 + 主图 + 子图 + 量化指标 + 内核观察提示 + 分步引导）。
+
+<p align="center">
+  <img src="docs/shot-sim.png" alt="仿真台：实验 04，K=40，显示周期数=5" width="900">
+</p>
 
 <a id="architecture"></a>
 
 ## 系统架构
 
-```mermaid
-flowchart LR
-  A[浏览器<br/>Canvas 2D 前端] -->|GET /api?exp=...| B[HTTP 服务<br/>app_server.cj / std.net]
-  B --> C[实验调度<br/>app_experiments.cj]
-  C --> D[数值内核<br/>core_*.cj]
-  D --> E[SimResult]
-  E --> F[resultToJson]
-  F -->|JSON| A
-  B -->|/ /index.html /style.css /app.js| G[内嵌资源<br/>web_assets.cj]
-  G --> A
 ```
-
-| 层次 | 文件 | 职责 |
-| :--- | :--- | :--- |
-| 数值内核 | `src/core_base.cj`、`core_signals.cj`、`core_lti.cj`、`core_fourier.cj`、`core_filter.cj`、`core_sampling.cj`、`core_transforms.cj`、`core_state.cj` | 复数 `Cx`、FFT / DFT / IFFT、卷积、窗函数、滤波、采样重建、FT / LT / ZT 与 s / z 平面场、状态空间 RK4 与特征值 |
-| 应用调度 | `src/app_model.cj`、`app_experiments.cj`、`app_transform.cj`、`app_state.cj`、`app_guides.cj`、`app_selftest.cj` | `SimResult` / `Series`、JSON 序列化、9 实验分发、引导书、自检 |
-| 服务与入口 | `src/app_server.cj`、`src/main.cj`、`src/web_assets.cj` | 极简 HTTP（`TcpServerSocket` + `spawn` 每连接一协程）、CLI、内嵌静态资源 |
-| 前端 | `web/index.html`、`web/style.css`、`web/app.js` | 实验导航、参数控件、Canvas 折线 / 茎叶 / 热力图绘制、引导弹窗与学习路径 |
-
-一次请求的完整链路：`Params(query)` → `runExperiment(exp, params)` → `SimResult` → `resultToJson` → 前端 `drawChart` / `drawField`。所有波形、频谱、指标与引导文本均在仓颉侧实时计算。
+┌──────────────────────────── 浏览器（无框架） ────────────────────────────┐
+│  index.html   三视图骨架：总览 / 实验讲义 / 仿真台                        │
+│  style.css    高度链 + 多栏流 + 分档 clamp + 按比例微缩（零滚动条）        │
+│  charts.js    Canvas 2D 绘图：折线 / 散点 / 杆状谱 / 热力图 / 相平面       │
+│  labs.js      9 个实验的控件定义、步骤预设、引导文案（前端元数据）        │
+│  app.js       视图切换、参数读写、URL 深链、fit 布局算法、进度存储        │
+└───────────────────────────────┬─────────────────────────────────────────┘
+                                │  GET /api?exp=<key>&<参数>
+┌───────────────────────────────▼─────────────────────────────────────────┐
+│  仓颉后端（单文件发布，前端以 Base64 内嵌）                              │
+│  app_server.cj        HTTP 服务、路由、静态资源与内嵌资源输出            │
+│  app_experiments.cj   9 个实验的编排：采样点、序列、指标、提示           │
+│  app_guides.cj        54 步引导书、思考题、参数说明、误区（JSON）         │
+│  core_*.cj            数值内核：FFT、卷积、FIR/IIR、采样重建、FT/LT/ZT、RK4 │
+│  app_selftest.cj      25 项数值自检（selftest 命令）                     │
+└─────────────────────────────────────────────────────────────────────────┘
+```
 
 <a id="structure"></a>
 
 ## 目录结构
 
-```text
-.
-├── cjpm.toml                          构建配置（cjc-version 1.0.6，compile-option = --static-std）
-├── cjpm.lock
-├── LICENSE                            MIT 许可证
-├── README.md
-├── src/                               仓颉源码（17 个 .cj，约 3900 行）
-├── web/                               前端源文件（开发用；发布时内嵌进 exe）
-│   ├── index.html
-│   ├── style.css
-│   ├── app.js
-│   └── njupt_logo.png                 校徽源图（CSS 使用其 base64 版本）
-├── dist/信号与系统虚拟仿真实验平台/       绿色发布包
-├── target/release/bin/cjsim.exe        构建产物
-├── reports/                           9 份独立实验报告示例（统一模板）与目录说明
-├── release/                           v1.0.0 发布包与发布说明
-├── scripts/verify_repo.py             仓库一致性校验脚本
-├── docs/social_preview.png            社交预览图
-└── output/
-    ├── 实验报告合集/                    9 份报告归档副本
-    ├── exp1_report_20261224/           实验一初版报告中间稿
-    └── exp_reports/                    实验一~九统一报告中间稿、截图与可复现脚本
+```
+SigSysLab/
+├─ src/                     仓颉后端（数值内核 + HTTP + 内嵌前端）
+│  ├─ main.cj               命令行入口：serve / selftest / export / guide …
+│  ├─ app_*.cj              服务、实验编排、引导数据、状态空间、自检
+│  ├─ core_*.cj             信号、卷积、傅里叶、滤波、采样、变换、状态
+│  └─ web_assets.cj         由 tools/build_assets.ps1 生成的前端内嵌资源
+├─ web/                     前端源码（Canvas，无框架）
+│  ├─ index.html            三视图骨架
+│  ├─ style.css             布局与响应式分档
+│  ├─ charts.js             绘图引擎
+│  ├─ labs.js               实验控件与前端元数据
+│  ├─ app.js                视图 / 参数 / 布局算法
+│  ├─ sw.js                 Service Worker
+│  ├─ manifest.webmanifest  PWA 清单（standalone，无浏览器 UI）
+│  └─ README.md             前端设计说明（分档策略、fit 算法、隐藏视图守卫）
+├─ tools/                   开发脚本
+│  ├─ build_assets.ps1      web/ → src/web_assets.cj（Base64 内嵌）
+│  ├─ rebuild.ps1           编译 + 打包 + 重启
+│  ├─ cdp_shot.ps1          CDP 全页截图
+│  ├─ cdp_probe.ps1         布局几何探针（溢出量、缩放比）
+│  └─ cdp_smoke.ps1         前端冒烟测试（控制台报错、关键 DOM）
+├─ scripts/                 仓库校验：verify_repo.py、社交预览生成
+├─ dist/                    绿色发布包（exe + 运行时 DLL + 启动.bat）
+├─ docs/                    预览图与界面截图
+├─ reports/                 9 份实验报告（docx，含运行截图）
+├─ run.ps1 / run.cmd        一键运行
+└─ cjpm.toml                仓颉工程定义（version 1.0.6）
 ```
 
 <a id="usage"></a>
 
-## 使用指南
+## 界面与交互
 
-### 命令行
+- **三个视图**：顶部导航或 URL 直达——`?page=home`（总览）、`?exp=gibbs&page=doc`（讲义）、`?exp=gibbs&page=sim&step=1`（仿真台第 1 步）。
+- **拖动即时重算**：参数面板上的滑杆/下拉变更后立刻请求内核并重绘，右上角显示「引擎响应 xx ms」。
+- **图表操作**：悬停显示读数，滚轮缩放时间轴，按住拖动平移，双击复位；点图例可临时隐藏曲线；「保存图片」导出当前视图 PNG。
+- **分步引导**：仿真台右侧 5–8 步引导，每步给出「这一小步要做什么 / 预期现象 / 判据」，可用「应用此步参数」一键对齐参数，串成一条完整实验路径。
+- **进度本地保存**：完成情况写入 `localStorage`（`sigsyslab.progress.v1`），左侧实验列表与底部进度条同步。
+- **无边框呈现**：`run.ps1` 默认应用窗口；`-Kiosk` 全屏；也可在浏览器里「安装此应用」（manifest 已声明 `display: standalone`）。
 
-| 命令 | 说明 |
-| :--- | :--- |
-| `cjsim serve [port] [webDir]` | 启动 HTTP 服务（默认端口 8770，默认使用内嵌资源） |
-| `cjsim selftest` | 运行内核数值自检（25 项） |
-| `cjsim experiments` | 列出全部实验名 |
-| `cjsim guides` | 输出全部实验的学习路径总览 JSON |
-| `cjsim guide <exp>` | 输出指定实验的分步引导书 JSON |
-| `cjsim export <exp> [query] [out]` | 导出某次仿真的 JSON 数据 |
-| `cjsim help` | 查看帮助 |
-
-```bash
-cjsim export fourier "f=5&n=512&win=hann" spectrum.json
-cjsim guide state
-```
-
-### HTTP API
-
-| 路径 | 说明 |
-| :--- | :--- |
-| `GET /api?exp=catalog` | 9 个实验的学习路径总览（key / 标题 / 难度 / 分钟 / 步骤数） |
-| `GET /api?exp=<exp>&<参数>` | 运行实验，返回绘图数据与引导书 |
-| `GET /`、`/index.html`、`/style.css`、`/app.js` | 内嵌静态资源 |
-| 其他路径 | 返回 404；路径含 `..` 时返回 403 |
-
-响应头携带 `Access-Control-Allow-Origin: *` 与 `Cache-Control: no-store`。
-
-**响应字段**
-
-| 字段 | 含义 |
-| :--- | :--- |
-| `ok`、`title`、`note` | 状态、标题、结论提示 |
-| `xlabel`、`ylabel`、`xlabel2`、`ylabel2` | 主 / 副坐标轴标签 |
-| `series[]` | 曲线：`name`、`style`、`color`、`x`、`y`、`panel`；`style` 含 `line` / `stem` / `heat` / `traj` / `dots` / `cross` / `pole` / `zero` / `eqpt` / `opencircle` / `vline` / `jaxis` / `unitcircle` / `rocline` 等 |
-| `metrics[]` | 指标卡 `{k, v}` |
-| `hints[]` | 随参数联动的教学提示 |
-| `guide` | 引导书：`goal`、`prereq`、`formula`、`steps`、`qa`、`paramsDoc`、`pitfalls`、`stepCount` 等 |
-
-**各实验参数键**（均为 URL query，缺省值见 `web/app.js` 中的 `EXPS`）
-
-| `exp` | 参数 |
-| :--- | :--- |
-| `signal` | `kind, op, freq, amp, duty, a, shift, f2, mix, dur, n` |
-| `convolution` | `xk, hk, mode, nx, nh, decay, fs` |
-| `fourier` | `kind, sub, f, f2, mix, noise, win, fs, n` |
-| `gibbs` | `wave, K, duty` |
-| `filter` | `ftype, taps, fc, f, win, alpha, r, fs, n` |
-| `sampling` | `f, fs, n, recon, L, bits` |
-| `modulation` | `fm, fc, mu, fs, n` |
-| `transform` | `sig, view, a, tau, f0, fs, n` |
-| `state` | `view, a1, a0, b1, b0, x10, x20, mode, k0, k1, n` |
-
-**示例 URL**
-
-```text
-http://127.0.0.1:8770/index.html?exp=fourier&f=5&n=512&win=hann
-http://127.0.0.1:8770/index.html?exp=transform&view=lt&sig=exp
-http://127.0.0.1:8770/index.html?exp=state&view=traj&a1=2&a0=12&b1=4&b0=10
-http://127.0.0.1:8770/index.html?exp=state&view=feedback&a1=7&a0=12&b1=4&b0=10&k0=13
-```
-
-URL 末尾追加 `&help=0` 可跳过首次欢迎弹窗，便于课堂演示与截图。
+<p align="center">
+  <img src="docs/shot-doc.png" alt="实验讲义页：实验 04" width="900">
+</p>
 
 <a id="guides"></a>
 
 ## 引导与学习路径
 
-每个实验的引导书包含实验目标、预备知识、核心公式、分步操作（含可一键套用的参数 preset）、思考题、参数说明与常见误区。页面左侧「学习路径」按钮展示 9 个实验的难度与推荐顺序，合计 **205 分钟**。
+9 个实验共 **54 步**、**205 分钟**：01→09 由「看波形」到「看变换域」再到「看状态」，每步都可在仿真台点「应用此步参数」直接复现。引导书同时以 JSON 内嵌在 API 响应的 `guide` 字段中，便于二次开发或生成讲义文档。
 
-引导书由 `src/app_guides.cj` 生成，与数值内核使用同一套参数口径；引导中的数值断言（如 `λ=-3`、`ζ=0.7`、能观性 `det=12` / `det=0`）均与引擎输出一致。
+<a id="api"></a>
 
-<a id="reports"></a>
+## HTTP API 与命令行
 
-## 实验报告示例
+### HTTP
 
-`reports/` 目录提供 **实验一.docx ~ 实验九.docx** 共 9 份独立实验报告示例及 `合集目录与填写说明.txt`；同一批 docx 也归档于 `output/实验报告合集/`。
+```
+GET /api?exp=<key>&<参数名>=<值>&...
+```
 
-| 文件 | 实验 | 步骤 / 截图 | 核心定量核对举例 |
-| :--- | :--- | :---: | :--- |
-| `实验一.docx` | 典型信号与基本运算 | 6 步 / 7 图 | 正弦 RMS 0.707107 = 1/√2；方波 1.000000；三角波 0.577491 |
-| `实验二.docx` | 卷积与 LTI 系统响应 | 5 步 / 6 图 | 输出长度 111 = 64+48−1；交换律误差 0 |
-| `实验三.docx` | FFT 频谱分析与窗函数 | 6 步 / 7 图 | Δf = 0.125 → 0.03125 Hz；Parseval 能量差 0 |
-| `实验四.docx` | 傅里叶级数与吉布斯现象 | 5 步 / 6 图 | K=40 超调 0.180924 ≈ 0.08949×2 |
-| `实验五.docx` | 滤波器与频率响应 | 6 步 / 7 图 | 输出 RMS 0.692193 → 0.347341 → 0.007609 |
-| `实验六.docx` | 采样定理与信号重建 | 6 步 / 7 图 | 15 Hz / 24 Hz 混叠为 9 Hz；4 → 8 bit SNR 29.78 → 50.79 dB |
-| `实验七.docx` | 幅度调制与频谱搬移 | 5 步 / 6 图 | 带宽 2fm = 8 → 24 Hz；μ=1.3 过调制 |
-| `实验八.docx` | 三大变换域（FT / LT / ZT） | 7 步 / 8 图 | s 极点 −2 ↔ z 半径 0.904837 |
-| `实验九.docx` | 状态空间与状态轨迹 | 8 步 / 9 图 | 阻尼形态与极点；叠加误差 0；零极点对消使能观 det=0 |
+返回：
 
-每份报告采用统一模板：封面、自动目录、实验基本信息、实验介绍（背景 / 目的 / 环境 / 任务）、知识点讲解与 Word 原生可编辑公式、逐步骤操作与真实截图、量化指标汇总与理论核对、规律与误差来源分析、思考题详解、常见误区与排错表、结论心得、参数速查表与截图索引。全部 **63 张截图**均取自运行中的仓颉引擎页面，包含当前引导步骤、参数面板、波形与指标卡片，100% 内嵌（0 跳过、0 警告），9 份 HTML 质量门禁均为 100 分。
+```jsonc
+{
+  "ok": true,
+  "title": "实验四 · 傅里叶级数与吉布斯现象",
+  "xlabel": "时间 t / s", "ylabel": "幅度",
+  "xlabel2": "谐波次数 k", "ylabel2": "谐波幅度 |Ck|",
+  "note": "……原理解读……",
+  "series": [{ "name": "理想周期波形", "style": "line", "color": "#8b93a7", "x": [0, 0.001953], "y": [1, 1], "panel": 0 }],
+  "metrics": [{ "k": "最大超调量", "v": 0.184058 }],
+  "hints":   ["把 K 从 1 逐步加到 40，观察跳变附近振荡宽度变窄但峰值超调几乎不变。"],
+  "guide":   { "exp": "gibbs", "steps": [], "qa": [], "paramsDoc": [], "pitfalls": [] }
+}
+```
 
-报告中的波形、参数与指标均来自 `/api?exp=<exp>&<preset>` 的真实响应，未作人工改写。封面与基本信息表中的姓名、学号、班级、实验日期、指导教师保留【待填】占位，提交时补充即可。
+`exp` 取值：`signal` / `convolution` / `fourier` / `gibbs` / `filter` / `sampling` / `modulation` / `transform` / `state`。
 
-复现脚本与中间稿位于 `output/exp_reports/`：`sources/guides.json`（引导书与各步实测指标）、`sources/report_content.py`（逐实验领域内容）、`sources/capture_all.mjs` 与 `capture_signal.mjs`（无头 Edge + CDP 截图）、`sources/render_reports.py`（统一渲染 Markdown / HTML）、`stage1/` 与 `stage2/`。HTML 转 docx 时需使用 `--trust-root sources/images` 放行截图目录，以保证图片全部内嵌。
+### 命令行（同一个 exe）
+
+```bash
+SigSysLab.exe serve 8771          # 启动 HTTP 服务（默认端口 8770）
+SigSysLab.exe selftest            # 25 项数值自检
+SigSysLab.exe experiments         # 列出 9 个实验 key
+SigSysLab.exe guide gibbs         # 输出某实验的引导书 JSON
+SigSysLab.exe guides              # 输出全部实验的学习路径总览
+SigSysLab.exe export gibbs "wave=square&K=20&periods=5" out.json   # 导出结果
+```
 
 <a id="quality"></a>
 
-## 自检与质量保障
+## 构建与自检
 
-`selftest` 覆盖 FFT / Parseval、卷积与 LTI、窗函数与谱泄漏、滤波器、采样定理、调制、变换域网格、状态空间特征值 / 叠加律 / 极点配置 / 零极点对消等 **25 项**，当前 **25 通过 / 0 失败**。
+| 环节 | 命令 | 说明 |
+| --- | --- | --- |
+| 打包前端 | `.\tools\build_assets.ps1` | 把 `web/` 全部文件转成 Base64 常量写入 `src/web_assets.cj` |
+| 编译 | `cjpm build` | 产物 `target\release\bin\main.exe`（约 5.7 MB） |
+| 一键重建 | `.\run.ps1 -Rebuild` | 打包 + 编译 + 重启服务 |
+| 数值自检 | `main.exe selftest` | 25 项：FFT 峰值、卷积结合律、滤波器增益、采样重建、FT/LT/ZT 极点映射、状态叠加律与能控能观 |
+| 仓库校验 | `python scripts/verify_repo.py` | 内嵌资源与 `web/` 逐字节一致、9 份 docx 完整、`dist/` 发布包齐备 |
+| 前端冒烟 | `.\tools\cdp_smoke.ps1` | 三视图切换、控制台报错、关键 DOM 与图表挂载 |
+| 布局回归 | `.\tools\cdp_probe.ps1` | 各分辨率下的溢出量、缩放比、列高，用于守住「一屏无滚动条」 |
 
-最近一次全项目审核结论：
-
-- `cjpm build` 通过，0 error；仅 3 个 `unused variable` 警告（`linW` 的 `fs`、`ltPZ` 的 `tau`、`sControllability` 的 `s`），属有意保留的接口一致性形参。
-- 9 个实验 API、实验九 4 个视图、**54 个引导预设** 全部合法且数值有限。
-- 内嵌的 3 个前端文件与 `web/` 源文件 SHA-256 完全一致。
-- 交付包在**无 `web/` 目录 + 精简 `PATH`** 环境下启动正常；静态资源、CLI 全命令与无头浏览器渲染均验证通过。
-- 前端 `node --check` 通过，页面与 CSS 无外部资源引用。
-- `scripts/verify_repo.py` 仓库一致性校验通过；GitHub Actions CI（`.github/workflows/ci.yml`）中 Ubuntu 校验与 Windows 发布版自测两个作业均通过。
+GitHub Actions（`.github/workflows/ci.yml`）在 Linux 上跑仓库校验，在 Windows 上直接运行 `dist/` 里的 exe 做 `selftest` 与 `experiments` 检查。
 
 <a id="conventions"></a>
 
 ## 已知限制与维护约定
 
-1. **Windows 下无法生成纯单文件 exe。** 仓颉编译器明确提示 `--static` 仅对 Linux 生效，工具链只有 `libcangjie-runtime.dll.a` 导入库而无静态运行时库。PE 导入表包含 `libcangjie-runtime.dll`、`libboundscheck.dll` 及 3 个 Windows 系统 DLL（`msvcrt.dll`、`KERNEL32.dll`、`WS2_32.dll`）。因此发布包采用「主 exe + 同目录 2 个运行时 DLL」的绿色形态，Windows 会自动从 exe 所在目录加载。
-2. **改动 `web/` 后必须重新生成内嵌资源**，否则发布版 exe 仍提供旧页面。生成方式（将三个文件按 Base64 分段写入 `src/web_assets.cj`）：
-
-   ```python
-   import base64, textwrap
-   files = [('ASSET_INDEX_HTML', 'web/index.html'),
-            ('ASSET_STYLE_CSS', 'web/style.css'),
-            ('ASSET_APP_JS', 'web/app.js')]
-   for name, path in files:
-       b64 = base64.b64encode(open(path, 'rb').read()).decode('ascii')
-       print(name, textwrap.wrap(b64, 4000))
-   ```
-
-   按 `src/web_assets.cj` 现有格式替换对应常量，执行 `cjpm build -o cjsim`，再用新产物覆盖 `dist/信号与系统虚拟仿真实验平台/` 中的 exe（覆盖前先停止正在运行的服务）。
-3. **服务为单进程**，默认端口 8770；`serve` 的第二个参数为端口，第三个参数为可选的外部静态目录。
-4. **校徽源图**：`web/njupt_logo.png` 仅作源图保留，页面通过 CSS base64 引用，运行时不读取该文件。
-5. **坐标系统一约定**：`web/app.js` 的 `intTicks(lo, hi)` 统一生成横 / 纵轴整数刻度，标签固定一位小数（`0.0`、`1.0`、`2.0`）；纵轴置于横轴 `0.0` 处（横轴不含 0 时回退到左边界）。改动绘图逻辑后须同步重生成 `src/web_assets.cj` 并重编译发布版 exe。
-6. **报告与引擎同步**：实验报告的指标与截图取自发布版服务；若改动实验内核或前端坐标 / 界面，需用 `output/exp_reports/sources/` 下的脚本重新采集截图、重渲染并重新转换 `reports/` 中的 9 份 docx。
+- **平台**：发布包仅提供 Windows x64；源码理论上可跨平台编译，但 `run.ps1` 与浏览器应用窗口逻辑依赖 Windows。
+- **零滚动条是硬约束**：新增内容必须先进「高度链」，再靠多栏流与按比例微缩装下，不要用 `overflow:auto` 兜底。`web/README.md` 记录了分档断点与 `fitRail / fitScroll / fitDocMain` 的约定。
+- **隐藏视图不做尺寸判定**：视图 `display:none` 时容器高度为 0，布局算法需先判断可见性（`docVisible()`），否则缩放比会被压到下限并残留。
+- **`tools/gen_labs.js` 会覆盖手改内容**：`web/labs.js` 早期由旧快照生成，现已手工维护，重跑该脚本前请先确认。
+- **前端改动后缓存**：`web/sw.js` 的 `CACHE` 名（当前 `sigsyslab-shell-v4`）需随发布递增，否则老用户可能拿到旧壳。
+- **编码约定**：`run.ps1` 必须 UTF-8 with BOM；`启动.bat` 必须纯 ASCII + CRLF（避免 cmd 代码页乱码）。
 
 <a id="license"></a>
 
 ## 许可证
 
-本项目基于 [MIT License](LICENSE) 开源发布。
-
----
-
-<p align="center">南京邮电大学 · 信号与系统虚拟仿真实验平台</p>
+[MIT License](LICENSE) © 2026 bandun (SigSysLab)
