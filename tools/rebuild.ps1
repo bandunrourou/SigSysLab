@@ -1,4 +1,4 @@
-param([int]$Port = 8771)
+﻿param([int]$Port = 8771)
 $ErrorActionPreference = 'Stop'
 $root = 'D:\wbSpace\SigSysLab'
 Get-Process main -ErrorAction SilentlyContinue | Stop-Process -Force

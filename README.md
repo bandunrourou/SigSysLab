@@ -7,16 +7,16 @@
 
 基于 **仓颉编程语言（Cangjie 1.0.6）** 的信号与系统交互式虚拟仿真实验平台
 
-![Cangjie](https://img.shields.io/badge/Cangjie-1.0.6-blue) ![Release](https://img.shields.io/badge/Release-v0.0.6%20pre-orange) ![Self--test](https://img.shields.io/badge/Self--test-25%2F25-green) ![One--screen](https://img.shields.io/badge/UI-%E4%B8%80%E5%B1%8F%E6%97%A0%E6%BB%9A%E5%8A%A8%E6%9D%A1-9cf) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-orange)
+![Cangjie](https://img.shields.io/badge/Cangjie-1.0.6-blue) ![Release](https://img.shields.io/badge/Release-v0.0.7%20pre-orange) ![Self--test](https://img.shields.io/badge/Self--test-25%2F25-green) ![One--screen](https://img.shields.io/badge/UI-%E4%B8%80%E5%B1%8F%E6%97%A0%E6%BB%9A%E5%8A%A8%E6%9D%A1-9cf) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-orange)
 
 </div>
 
-> **最新预发布 [v0.0.6 Pre-release](https://github.com/bandunrourou/SigSysLab/releases/tag/v0.0.6)** ·
-> [下载 Windows x64 绿色包（zip，2.4 MB）](https://github.com/bandunrourou/SigSysLab/releases/download/v0.0.6/SigSysLab-v0.0.6-win64.zip) ·
+> **最新预发布 [v0.0.7 Pre-release](https://github.com/bandunrourou/SigSysLab/releases/tag/v0.0.7)** ·
+> [下载 Windows x64 绿色包（zip，2.4 MB）](https://github.com/bandunrourou/SigSysLab/releases/download/v0.0.7/SigSysLab-v0.0.7-win64.zip) ·
 > [GitCode 镜像](https://gitcode.com/bandun/SigSysLab) ·
-> SHA-256 `c5ad2ae870879c2639ee243c4f982f9d3595a005d151dc91dc17f33b5aae2f2e`
+> SHA-256 `243676c5b57d35eaff2da847d60ba91c1203bf904df972823c786b61f9c6a2e1`
 >
-> 版本编号自 **v0.0.6** 起改用 `0.0.x` 预发布序列（功能仍在迭代）；上一版正式发布仍是 [v1.0.6](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.6)。
+> 版本编号自 **v0.0.6** 起改用 `0.0.x` 预发布序列（功能仍在迭代）；上一版正式发布仍是 [v1.0.6](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.6)，上一预发布为 [v0.0.6](https://github.com/bandunrourou/SigSysLab/releases/tag/v0.0.6)。
 
 <p align="center">
   <img src="docs/shot-home.png" alt="SigSysLab 总览页" width="960">
@@ -32,7 +32,7 @@
 
 ## 目录
 
-- [v0.0.6 更新要点](#changelog)
+- [v0.0.7 更新要点](#changelog)
 - [快速开始](#quick-start)
 - [实验清单](#experiments)
 - [系统架构](#architecture)
@@ -46,15 +46,16 @@
 
 <a id="changelog"></a>
 
-## v0.0.6 预发布更新要点
+## v0.0.7 预发布更新要点
 
-这一版以「**代码审核 + 重新编号**」为主：功能范围与 v1.0.6 相同，但把审阅中实测出来的问题一并修掉，内核自检仍是 25/25。
+这一版做两件事：把实验四的直流分量做成**能直接读到**的数字，并把构建脚本在 Windows PowerShell 5.1 下修好。内核自检仍是 25/25，界面布局与 v0.0.6 一致。
 
-1. **实验四修掉直流分量丢失（影响现象的重要修复）**：占空比 ≠ 0.5 时合成波形漏掉了直流项，整条曲线整体下沉、「与理想波形平均误差」虚高到 **0.41**，讲义第 5 步要求的「直流分量出现」在图上根本看不到。现在按一个周期的均值补回直流项，误差回到 **0.06** 量级，并新增「直流分量」指标（占空比 0.25 时显示 −0.5）。
-2. **绘图交互修正**：按住拖动平移的换算分母写错，1 px 位移等价于整个时间跨度，缩放之后一拖就飞出视口；热力图的悬停读数按「含色标条的整幅宽度」换算，与真实色块错位约 15%。两处都改为按实际绘图区宽高换算。
-3. **离线缓存真正生效**：`web/sw.js` 之前从未被注册，且预缓存清单里列着仓库中并不存在的 `uni-logo.png`，`cache.addAll()` 会整批 reject。现在 boot 时注册、清单与仓库文件对齐、缓存名升到 `sigsyslab-shell-v5`。
-4. **内核警告清零**：`cConj` 返回的是虚部而不是共轭（潜在错误），`linW / ltPZ` 带着用不上的参数，`sControllability` 直接返回常量；都按定义重写后，`cjpm build` 从 3 条 warning 降到 **0**。
-5. **死代码清理**：讲义页「引导路线」与总览页「学习路径」的渲染函数（对应 DOM 早已移除）、`.route / .ri-* / .uni-logo` 等无用样式一并删除，前端资源约少 3 KB；帮助弹窗里指向「引导路线」的过期说明同步改写。
+1. **悬停读数附带均值**：时域图上把鼠标停在曲线上，每条曲线后面会多一个「均值」——按整段采样求平均，就是这条曲线的直流分量。实验四把占空比调离 0.5 后，理想方波与合成波同时显示 **−0.500**（占空比 0.25）或 **约 −0.400**（占空比 0.3），不必再导出 JSON 才能核对；实验一/二/六/七/九的时域图同样适用。频谱、谐波幅度（stem）与 dB 视图不显示（单位或语义不同）。
+2. **为什么不做成指标卡**：上一版验证过给实验四加第五个指标，1280 宽时会折行、把主图压到 88px，所以指标仍保留 4 个，这个值交给悬停读数；讲义「内核观察提示」补了一句，指到这条读数，第 5 步的「直流分量出现」现在有数可对。
+3. **构建脚本兼容 PowerShell 5.1**：`tools/build_assets.ps1`、`tools/rebuild.ps1`、`tools/cdp_smoke.ps1` 原先没有 BOM，中文注释在 Windows PowerShell 5.1 下会解析报错（`-Rebuild` 因此跑不通）；现改为 UTF-8 with BOM，`pwsh` 7 行为不变。
+4. **发行包同步**：`dist/` 目录与 zip 改为 `v0.0.7`，`使用说明.txt` 重写本版变化；`docs/SigSysLab 使用教程.pptx` 的版本标注与末页 SHA-256 一并更新。
+
+上一版 v0.0.6 的修复（吉布斯直流分量丢失、绘图拖拽一拖就飞、热力图读数错位、Service Worker 未注册、引导路线死代码）仍全部包含在本包中。
 
 <a id="quick-start"></a>
 
@@ -62,10 +63,10 @@
 
 ### 方式 A：绿色发布包（推荐，零依赖）
 
-适用于未安装仓颉工具链的 Windows x64 电脑，**无需联网**。解压 `SigSysLab-v0.0.6-win64.zip` 后目录内共 6 个文件：
+适用于未安装仓颉工具链的 Windows x64 电脑，**无需联网**。解压 `SigSysLab-v0.0.7-win64.zip` 后目录内共 6 个文件：
 
 ```
-SigSysLab-v0.0.6-win64/
+SigSysLab-v0.0.7-win64/
 ├─ SigSysLab.exe              主程序（内核 + HTTP + 内嵌前端）
 ├─ libcangjie-runtime.dll     仓颉运行时，必须与 exe 同目录
 ├─ libboundscheck.dll         仓颉运行时依赖
@@ -173,7 +174,7 @@ SigSysLab/
 ├─ docs/                    预览图、界面截图与《SigSysLab 使用教程.pptx》
 ├─ reports/                 9 份实验报告（docx，含运行截图）
 ├─ run.ps1 / run.cmd        一键运行
-└─ cjpm.toml                仓颉工程定义（version 0.0.6，cjc 1.0.6）
+└─ cjpm.toml                仓颉工程定义（version 0.0.7，cjc 1.0.6）
 ```
 
 <a id="usage"></a>

@@ -571,7 +571,8 @@
       key: state.key + '|' + seriesSig(main),
       xlabel: d.xlabel || 't', ylabel: d.ylabel || 'x',
       xUnit: unitOf(d.xlabel), yUnit: '',
-      dbable: dbMain, accent: '#2563eb', heatLabel: heatLabelOf(main), aspectEqual: !!heatLabelOf(main)
+      dbable: dbMain, accent: '#2563eb', heatLabel: heatLabelOf(main), aspectEqual: !!heatLabelOf(main),
+      meanRows: /^时间/.test(d.xlabel || '')
     });
 
     if (sub.length) {
@@ -586,7 +587,8 @@
         key: state.key + '|' + seriesSig(sub),
         xlabel: d.xlabel2 || '', ylabel: d.ylabel2 || '',
         xUnit: unitOf(d.xlabel2), yUnit: '',
-        dbable: dbSub, accent: '#0891b2', heatLabel: heatLabelOf(sub), aspectEqual: !!heatLabelOf(sub)
+        dbable: dbSub, accent: '#0891b2', heatLabel: heatLabelOf(sub), aspectEqual: !!heatLabelOf(sub),
+        meanRows: /^时间/.test(d.xlabel2 || '')
       });
     } else {
       $('subCard').hidden = true;

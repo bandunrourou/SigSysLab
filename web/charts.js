@@ -759,6 +759,18 @@
     return Math.abs(arr[lo] - v) <= Math.abs(arr[hi] - v) ? lo : hi;
   }
 
+  /** 整段采样均值（时域曲线就是它的直流分量），少于 8 点不显示 */
+  function seriesMean(arr) {
+    if (!arr || arr.length < 8) return null;
+    var sum = 0, n = 0;
+    for (var i = 0; i < arr.length; i++) {
+      if (isFiniteNum(arr[i])) { sum += arr[i]; n++; }
+    }
+    if (n < 8) return null;
+    var avg = sum / n;
+    return Math.abs(avg) < 5e-4 ? 0 : avg; // 对称信号的浮点残差归零，避免出现 1.8e-18
+  }
+
   function drawCrosshair(st, ctx, hover) {
     var g = st.geo;
     if (!g || g.kind !== 'cart') return;
@@ -769,6 +781,8 @@
     ctx.setLineDash([]);
     var rows = [];
     var k = 0;
+    // 时域图（cfg.meanRows）额外给出每条的整段均值；dB 视图下均值与显示单位不一致，不显示
+    var wantMean = !!st.cfg.meanRows && !st.db;
     st.series.forEach(function (s, idx) {
       if (!s || st.hidden.has(idx)) return;
       if (s.style === 'pole' || s.style === 'zero' || s.style === 'heat' || s.style === 'vline') return;
@@ -785,7 +799,8 @@
       rows.push({
         name: s.name, color: color,
         x: s.x[i], y: s.y[i], shown: yv,
-        db: st.db
+        db: st.db,
+        mean: wantMean && s.style !== 'stem' ? seriesMean(s.y) : null
       });
       void k;
     });
@@ -807,8 +822,12 @@
       var val = r.db
         ? fmtValue(r.shown) + ' dB'
         : fmtValue(r.y) + (unitY ? ' ' + unitY : '');
+      var meanTxt = (r.mean != null && isFiniteNum(r.mean))
+        ? '<span class="pr-mean" title="整段采样均值，即时域曲线的直流分量">均值 ' + fmtValue(r.mean, 3) + '</span>'
+        : '';
       return '<div class="pr-row"><i style="background:' + r.color + '"></i>' +
         '<span class="pr-name">' + escapeHtml(r.name) + '</span>' +
+        meanTxt +
         '<b>' + val + '</b></div>';
     }).join('');
     probe.innerHTML = head + body;

@@ -1,4 +1,4 @@
-# CDP 交互冒烟测试：在 headless Edge 中真实点击/悬浮/缩放，断言前端行为
+﻿# CDP 交互冒烟测试：在 headless Edge 中真实点击/悬浮/缩放，断言前端行为
 $ErrorActionPreference = 'Stop'
 $edge = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 $url  = "http://127.0.0.1:8771/?exp=fourier&page=sim&step=2"

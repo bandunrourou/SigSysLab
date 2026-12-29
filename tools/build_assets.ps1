@@ -1,4 +1,4 @@
-param(
+﻿param(
   [string]$WebDir = "D:\wbSpace\SigSysLab\web",
   [string]$OutFile = "D:\wbSpace\SigSysLab\src\web_assets.cj",
   [int]$Chunk = 120
