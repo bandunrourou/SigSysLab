@@ -78,7 +78,7 @@ public func rectLen(tau: Float64, t: Float64): Int64 {
     return m
 }
 
-public func ltPZ(key: String, a: Float64, tau: Float64, f0: Float64): PZ {
+public func ltPZ(key: String, a: Float64, f0: Float64): PZ {
     let poles = ArrayList<Cx>()
     let zeros = ArrayList<Cx>()
     let w0 = CJ_TWO_PI * f0
@@ -310,7 +310,7 @@ public func sPlaneField(key: String, a: Float64, tau: Float64, f0: Float64): Fie
         row += 1
     }
     // 极点处 |X|→∞：把最近的网格单元直接标为上限，形成清晰亮斑
-    let pz = ltPZ(key, a, tau, f0)
+    let pz = ltPZ(key, a, f0)
     for (p in pz.poles) {
         let col = Int64(round((p.re - f.gx0) / (f.gx1 - f.gx0) * Float64(f.nx - 1)))
         let row2 = Int64(round((f.gy1 - p.im) / (f.gy1 - f.gy0) * Float64(f.ny - 1)))

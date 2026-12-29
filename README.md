@@ -1,19 +1,22 @@
 <div align="center">
 
+![alt text](icon-192.png)
+
 # 信号与系统虚拟仿真实验平台
 
-**SigSysLab — Signals & Systems Virtual Lab**
 
-基于 **仓颉编程语言（Cangjie 1.0.6）** 的《信号与系统》交互式仿真教学平台
+基于 **仓颉编程语言（Cangjie 1.0.6）** 的信号与系统交互式虚拟仿真实验平台
 
-![Cangjie](https://img.shields.io/badge/Cangjie-1.0.6-blue) ![Release](https://img.shields.io/badge/Release-v1.0.6-brightgreen) ![Self--test](https://img.shields.io/badge/Self--test-25%2F25-green) ![One--screen](https://img.shields.io/badge/UI-%E4%B8%80%E5%B1%8F%E6%97%A0%E6%BB%9A%E5%8A%A8%E6%9D%A1-9cf) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-orange)
+![Cangjie](https://img.shields.io/badge/Cangjie-1.0.6-blue) ![Release](https://img.shields.io/badge/Release-v0.0.6%20pre-orange) ![Self--test](https://img.shields.io/badge/Self--test-25%2F25-green) ![One--screen](https://img.shields.io/badge/UI-%E4%B8%80%E5%B1%8F%E6%97%A0%E6%BB%9A%E5%8A%A8%E6%9D%A1-9cf) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-orange)
 
 </div>
 
-> **最新版本 [v1.0.6 Release](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.6)** ·
-> [下载 Windows x64 绿色包（zip，2.4 MB）](https://github.com/bandunrourou/SigSysLab/releases/download/v1.0.6/SigSysLab-v1.0.6-win64.zip) ·
-> [GitCode 镜像 Release](https://gitcode.com/bandun/SigSysLab/releases/v1.0.6) ·
-> SHA-256 `f8a50b184631ff4788474570f14f99a72e9052096b7d29aab4cf752a122db770`
+> **最新预发布 [v0.0.6 Pre-release](https://github.com/bandunrourou/SigSysLab/releases/tag/v0.0.6)** ·
+> [下载 Windows x64 绿色包（zip，2.4 MB）](https://github.com/bandunrourou/SigSysLab/releases/download/v0.0.6/SigSysLab-v0.0.6-win64.zip) ·
+> [GitCode 镜像](https://gitcode.com/bandun/SigSysLab) ·
+> SHA-256 `c5ad2ae870879c2639ee243c4f982f9d3595a005d151dc91dc17f33b5aae2f2e`
+>
+> 版本编号自 **v0.0.6** 起改用 `0.0.x` 预发布序列（功能仍在迭代）；上一版正式发布仍是 [v1.0.6](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.6)。
 
 <p align="center">
   <img src="docs/shot-home.png" alt="SigSysLab 总览页" width="960">
@@ -29,7 +32,7 @@
 
 ## 目录
 
-- [v1.0.6 更新要点](#changelog)
+- [v0.0.6 更新要点](#changelog)
 - [快速开始](#quick-start)
 - [实验清单](#experiments)
 - [系统架构](#architecture)
@@ -43,17 +46,15 @@
 
 <a id="changelog"></a>
 
-## v1.0.6 更新要点
+## v0.0.6 预发布更新要点
 
-本次以「**看得清、装得下、算得快**」为主线，重做界面布局与内核热路径：
+这一版以「**代码审核 + 重新编号**」为主：功能范围与 v1.0.6 相同，但把审阅中实测出来的问题一并修掉，内核自检仍是 25/25。
 
-1. **全分辨率一屏适配**：三个视图都取消了滚动条，改为「高度链 + 多栏流 + 按比例微缩」；新增 1600 / 1900 以上大屏档、≤780 像素矮屏档，1400 以下另设紧凑档。实测 1280×720、1366×768、1440×900、1600×900、1680×1050、1920×1080、2560×1440 七种尺寸的溢出量全部为 0。
-2. **总览页版式重做**：标题区与 KPI 卡片重新排布，hero 高度、字号、行高按屏高分级（`clamp` 阶梯），大屏不再出现大片空白与折行。
-3. **实验 04 新增「显示周期数」**：参数面板在「方波占空比」下方增加 1–10 的周期数滑杆，只改变时间轴铺开的周期个数，谐波系数与量化指标保持不变；讲义「参数速查」与第 3 步观察指引同步更新。
-4. **内核性能优化**：吉布斯合成改为「先合成一个周期，再按周期平铺」，并修掉最大超调计算里的重复求峰值（原为 O(n²)）；`K=60 & 周期数=10` 的单次请求从 **1417 ms 降到 31 ms**。曲线数组改为字节缓冲直写 JSON，9 个实验的输出精度（6 位小数）与体积保持不变。
-5. **界面精简**：移除首页三处装饰块、讲义页「引导路线」与右上角行动按钮；仿真台「标记完成」与「上一步」统一为 ghost 按钮并归位到「应用此步参数」下方；修复「仿真台切回讲义后内容挤成一团」的缩放比残留问题。
-6. **PWA 与无边框窗口**：新增 `manifest.webmanifest`、Service Worker 与图标，`run.ps1` 默认以 Edge/Chrome 应用窗口打开（无地址栏 / 标签栏 / 收藏栏），`-Kiosk` 可全屏教学演示。
-7. **一键运行脚本**：`run.cmd` 双击即用，`run.ps1` 支持 `-Rebuild`（重打包前端并编译）、`-Port`、`-NoBrowser`、`-TabMode`、`-Kiosk`、`-Stop`，自动探测端口与增量编译。
+1. **实验四修掉直流分量丢失（影响现象的重要修复）**：占空比 ≠ 0.5 时合成波形漏掉了直流项，整条曲线整体下沉、「与理想波形平均误差」虚高到 **0.41**，讲义第 5 步要求的「直流分量出现」在图上根本看不到。现在按一个周期的均值补回直流项，误差回到 **0.06** 量级，并新增「直流分量」指标（占空比 0.25 时显示 −0.5）。
+2. **绘图交互修正**：按住拖动平移的换算分母写错，1 px 位移等价于整个时间跨度，缩放之后一拖就飞出视口；热力图的悬停读数按「含色标条的整幅宽度」换算，与真实色块错位约 15%。两处都改为按实际绘图区宽高换算。
+3. **离线缓存真正生效**：`web/sw.js` 之前从未被注册，且预缓存清单里列着仓库中并不存在的 `uni-logo.png`，`cache.addAll()` 会整批 reject。现在 boot 时注册、清单与仓库文件对齐、缓存名升到 `sigsyslab-shell-v5`。
+4. **内核警告清零**：`cConj` 返回的是虚部而不是共轭（潜在错误），`linW / ltPZ` 带着用不上的参数，`sControllability` 直接返回常量；都按定义重写后，`cjpm build` 从 3 条 warning 降到 **0**。
+5. **死代码清理**：讲义页「引导路线」与总览页「学习路径」的渲染函数（对应 DOM 早已移除）、`.route / .ri-* / .uni-logo` 等无用样式一并删除，前端资源约少 3 KB；帮助弹窗里指向「引导路线」的过期说明同步改写。
 
 <a id="quick-start"></a>
 
@@ -61,10 +62,10 @@
 
 ### 方式 A：绿色发布包（推荐，零依赖）
 
-适用于未安装仓颉工具链的 Windows x64 电脑，**无需联网**。解压 `SigSysLab-v1.0.6-win64.zip` 后目录内共 6 个文件：
+适用于未安装仓颉工具链的 Windows x64 电脑，**无需联网**。解压 `SigSysLab-v0.0.6-win64.zip` 后目录内共 6 个文件：
 
 ```
-SigSysLab-v1.0.6-win64/
+SigSysLab-v0.0.6-win64/
 ├─ SigSysLab.exe              主程序（内核 + HTTP + 内嵌前端）
 ├─ libcangjie-runtime.dll     仓颉运行时，必须与 exe 同目录
 ├─ libboundscheck.dll         仓颉运行时依赖
@@ -170,7 +171,7 @@ SigSysLab/
 ├─ docs/                    预览图与界面截图
 ├─ reports/                 9 份实验报告（docx，含运行截图）
 ├─ run.ps1 / run.cmd        一键运行
-└─ cjpm.toml                仓颉工程定义（version 1.0.6）
+└─ cjpm.toml                仓颉工程定义（version 0.0.6，cjc 1.0.6）
 ```
 
 <a id="usage"></a>
@@ -257,7 +258,7 @@ GitHub Actions（`.github/workflows/ci.yml`）在 Linux 上跑仓库校验，在
 - **零滚动条是硬约束**：新增内容必须先进「高度链」，再靠多栏流与按比例微缩装下，不要用 `overflow:auto` 兜底。`web/README.md` 记录了分档断点与 `fitRail / fitScroll / fitDocMain` 的约定。
 - **隐藏视图不做尺寸判定**：视图 `display:none` 时容器高度为 0，布局算法需先判断可见性（`docVisible()`），否则缩放比会被压到下限并残留。
 - **`tools/gen_labs.js` 会覆盖手改内容**：`web/labs.js` 早期由旧快照生成，现已手工维护，重跑该脚本前请先确认。
-- **前端改动后缓存**：`web/sw.js` 的 `CACHE` 名（当前 `sigsyslab-shell-v4`）需随发布递增，否则老用户可能拿到旧壳。
+- **前端改动后缓存**：`web/sw.js` 的 `CACHE` 名（当前 `sigsyslab-shell-v5`）需随发布递增，否则老用户可能拿到旧壳。
 - **编码约定**：`run.ps1` 必须 UTF-8 with BOM；`启动.bat` 必须纯 ASCII + CRLF（避免 cmd 代码页乱码）。
 - **字节一致**：`.gitattributes` 把 `web/` 设为 `text eol=lf`、`*.bat` 设为 `-text`。前端资源统一以 LF 入库，`scripts/verify_repo.py` 比较内嵌 Base64 时会先把 CRLF 归一成 LF，所以在 Windows 与 Linux 检出都能通过；`tools/build_assets.ps1` 同样按 LF 编码。改完前端请重跑该脚本。
 

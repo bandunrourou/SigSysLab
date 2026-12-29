@@ -7,7 +7,6 @@
   'use strict';
 
   var LABS = window.LABS || [];
-  var STAGES = window.STAGES || [];
   var STORE_KEY = 'sigsyslab.progress.v1';
 
   var state = {
@@ -185,43 +184,9 @@
     $('railCount').textContent = navDone + '/' + LABS.length;
     $('rpNote').textContent = done === 0
       ? '点开任一实验的讲义，再进仿真台按步操作。'
-      : (done < total ? '已经走过 ' + done + ' / ' + total + ' 个引导步骤，继续。' : '54 步全部标记完成，可以导出记录交实验报告了。');
+      : (done < total ? '已经走过 ' + done + ' / ' + total + ' 个引导步骤，继续。' : total + ' 步全部标记完成，可以导出记录交实验报告了。');
     var ps = $('pathStat');
     if (ps) ps.textContent = done + ' / ' + total + ' 步已完成';
-  }
-
-  /* ---------------- 总览页 ---------------- */
-
-  function paintPath() {
-    var box = $('pathList');
-    if (!box) return;
-    var st = loadStore();
-    var currentStage = (lab(state.key).stage || '');
-    box.innerHTML = STAGES.map(function (s, si) {
-      var cards = (s.keys || []).map(function (k) {
-        var l = lab(k);
-        var p = st.exps[k] || {};
-        var dn = (p.done || []).length;
-        var pct = l.stepCount ? Math.round(dn / l.stepCount * 100) : 0;
-        var tags = ['<span class="tag">' + esc(l.level) + '</span>',
-                    '<span class="tag soft">' + l.minutes + ' 分钟</span>',
-                    '<span class="tag soft">' + l.stepCount + ' 步</span>'];
-        return '<article class="pcard' + (k === state.key ? ' current' : '') + '" data-key="' + k + '">' +
-          '<div class="pc-top"><span class="pc-num">' + l.num + '</span>' + tags.join('') + '</div>' +
-          '<h3>' + esc(l.name) + '</h3>' +
-          '<p>' + esc(l.desc) + '</p>' +
-          '<div class="pc-foot"><span class="pc-bar"><i style="width:' + pct + '%"></i></span>' +
-          '<span class="pc-pct">' + (dn ? dn + '/' + l.stepCount : '未开始') + '</span></div>' +
-          '</article>';
-      }).join('');
-      return '<div class="stage-row' + (si === 0 ? ' first' : '') + (s.name === currentStage ? ' current' : '') + '">' +
-        '<div class="stage-row-head"><b>' + esc(s.name) + '</b><span>' + esc(s.note || '') + '</span></div>' +
-        '<div class="stage-row-cards">' + cards + '</div>' +
-        '</div>';
-    }).join('');
-    box.querySelectorAll('.pcard').forEach(function (c) {
-      c.onclick = function () { selectExp(c.dataset.key, 'doc'); };
-    });
   }
 
   /* ---------------- 讲义页 ---------------- */
@@ -245,25 +210,6 @@
       .split(/\n+/).filter(function (s) { return s.trim(); })
       .map(function (s) { return '<p>' + esc(s) + '</p>'; }).join('');
     $('summary').textContent = g.summary || '—';
-
-    var routeHint = $('routeHint');
-    if (routeHint) routeHint.textContent = g.steps.length + ' 步 · 点任一跳到对应仿真';
-
-    var routeBox = $('route');
-    if (routeBox) {
-      routeBox.innerHTML = g.steps.map(function (s, i) {
-        var p = expProgress(state.key);
-        var ok = p.done && p.done.indexOf(i + 1) >= 0;
-        return '<button class="route-item' + (ok ? ' done' : '') + '" data-step="' + (i + 1) + '">' +
-          '<span class="ri-no">' + (ok ? '✓' : pad2(i + 1)) + '</span>' +
-          '<span class="ri-body"><b>' + esc(stripStepNo(s.title)) + '</b>' +
-          '<span>' + esc(clip(s.text, 84)) + '</span></span>' +
-          '<span class="ri-go">去仿真 →</span></button>';
-      }).join('');
-      routeBox.querySelectorAll('.route-item').forEach(function (b) {
-        b.onclick = function () { gotoStep(Number(b.dataset.step) - 1); };
-      });
-    }
 
     var hints = d.hints || [];
     $('cntHints').textContent = hints.length;
@@ -454,10 +400,6 @@
 
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
   function stripStepNo(t) { return String(t || '').replace(/^第\s*\d+\s*步\s*[·.、:：]?\s*/, ''); }
-  function clip(s, n) {
-    s = String(s || '');
-    return s.length > n ? s.slice(0, n - 1) + '…' : s;
-  }
 
   /* ---------------- 仿真台：参数控件 ---------------- */
 
@@ -1038,7 +980,6 @@
 
     buildControls();
     paintNav();
-    paintPath();
     paintProgress();
     $('kpiSteps').textContent = totalSteps();
     $('kpiMinutes').textContent = LABS.reduce(function (a, l) { return a + (l.minutes || 0); }, 0);
@@ -1049,6 +990,11 @@
 
     compute();
     if (view === 'sim' && isFinite(stepQ)) state.pendingStep = true;
+
+    /* Service Worker：只缓存静态外壳，离线时还能打开页面；端口 / file:// 下失败就静默跳过 */
+    if (window.isSecureContext && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* 忽略注册失败 */ });
+    }
   }
 
   function makeProbe(wrap) {

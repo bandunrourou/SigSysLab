@@ -167,9 +167,9 @@ public func runSelfTest(): Int64 {
     check("数值 FFT 直流 = 解析 FT 直流 1/a", e15 < 0.05, e15)
 
     // 16. s 平面极点/ROC 与解析式一致
-    let pzExp = ltPZ("exp", 2.0, 0.6, 1.5)
-    let pzDexp = ltPZ("dexp", 2.0, 0.6, 1.5)
-    let pzDsin = ltPZ("dsin", 2.0, 0.6, 1.5)
+    let pzExp = ltPZ("exp", 2.0, 1.5)
+    let pzDexp = ltPZ("dexp", 2.0, 1.5)
+    let pzDsin = ltPZ("dsin", 2.0, 1.5)
     let e16 = abs(pzExp.lo + 2.0) + abs(pzDexp.lo + 2.0) + abs(pzDexp.hi - 2.0) + abs(pzDsin.poles[0].re + 2.0) + abs(pzDsin.poles[0].im + CJ_TWO_PI * 1.5)
     check("s 平面极点位置与 ROC 边界正确", e16 < 1.0e-9, e16)
 

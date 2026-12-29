@@ -1,8 +1,8 @@
 /* SigSysLab Service Worker：仅缓存静态壳，/api 实时计算永远走网络。 */
-const CACHE = 'sigsyslab-shell-v4';
+const CACHE = 'sigsyslab-shell-v5';
 const SHELL = [
   '/', '/index.html', '/style.css', '/labs.js', '/charts.js', '/app.js',
-  '/manifest.webmanifest', '/uni-logo.png', '/icon-192.png', '/icon-512.png'
+  '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {

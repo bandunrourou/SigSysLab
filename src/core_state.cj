@@ -87,7 +87,12 @@ public func sKindLabel(k: Int64): String {
 
 // 能控性矩阵 Mc = [B, AB] = [[0,1],[1,-a1]]，行列式恒为 -1（能控标准型必能控）
 public func sControllability(s: StateSys): Float64 {
-    return -1.0
+    // 按定义算一遍：B = (0,1)ᵀ，AB = (1,-a1)ᵀ，det[B,AB] = 0·(-a1) - 1·1 = -1，与 a0/a1 无关
+    let b0 = 0.0
+    let b1 = 1.0
+    let ab0 = 1.0
+    let ab1 = -s.a1
+    return b0 * ab1 - ab0 * b1
 }
 
 // 能观性矩阵 Mo = [C; CA] = [[b0,b1],[-a0·b1, b0-a1·b1]]

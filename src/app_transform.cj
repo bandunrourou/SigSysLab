@@ -81,7 +81,7 @@ public func expTransform(p: Params): SimResult {
     let x = tmp[1]
     let w0 = CJ_TWO_PI * f0
     let wmax = maxF(12.0, 1.6 * w0)
-    let ltpz = ltPZ(key, a, tau, f0)
+    let ltpz = ltPZ(key, a, f0)
     let ztpz = ztPZ(key, a, tau, f0, t)
     let rval = discreteR(a, t)
 

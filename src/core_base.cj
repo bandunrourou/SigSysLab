@@ -45,8 +45,8 @@ public func cArg(a: Cx): Float64 {
     return atan2(a.im, a.re)
 }
 
-public func cConj(a: Cx): Float64 {
-    return a.im
+public func cConj(a: Cx): Cx {
+    return cx(a.re, -a.im)
 }
 
 public func cPolar(r: Float64, th: Float64): Cx {

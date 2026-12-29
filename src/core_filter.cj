@@ -56,7 +56,7 @@ public func freqResponsePhases(b: Array<Float64>, a: Array<Float64>, w: Array<Fl
     return o
 }
 
-public func linW(n: Int64, fs: Float64): Array<Float64> {
+public func linW(n: Int64): Array<Float64> {
     let w = Array<Float64>(n, repeat: 0.0)
     var i: Int64 = 0
     while (i < n) {

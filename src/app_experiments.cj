@@ -240,8 +240,13 @@ public func expGibbs(p: Params): SimResult {
         s += 1
     }
     let coeffs = fsCoefficients(one, kmax)
+    // 占空比 ≠ 0.5 时波形有非零均值，合成必须把直流分量单独加回去，否则整条曲线会整体偏移
+    var dc = 0.0
+    var di: Int64 = 0
+    while (di < per) { dc += one[di]; di += 1 }
+    dc = dc / Float64(per)
     // 先合成一个周期（512 点，快），再按周期平铺到 P 个周期——谐波都是整数倍频，平铺与原式完全等价
-    let synOne = fsSynthesize(coeffs, per, 0.0)
+    let synOne = fsSynthesize(coeffs, per, dc)
     let syn = Array<Float64>(n, repeat: 0.0)
     var j: Int64 = 0
     while (j < n) {
@@ -274,7 +279,7 @@ public func expGibbs(p: Params): SimResult {
     addMetric(r, "最大超调量", overshoot)
     addMetric(r, "合成峰值", maxAbs(syn))
     addMetric(r, "与理想波形平均误差", meanAbsErr(ideal, syn))
-    r.note = "周期信号可分解为傅里叶级数：方波只含奇次谐波，幅度按 1/k 衰减；三角波按 1/k² 衰减。有限项截断会在跳变处产生约 9% 的固定超调——吉布斯现象，增加谐波数只能让振荡变窄，不能让超调消失。"
+    r.note = "周期信号可分解为傅里叶级数：方波只含奇次谐波，幅度按 1/k 衰减；三角波按 1/k² 衰减。有限项截断会在跳变处产生约 9% 的固定超调——吉布斯现象，增加谐波数只能让振荡变窄，不能让超调消失。占空比偏离 0.5 时波形出现直流分量 D = 2·duty − 1（占空比 0.25 时 D = −0.5），合成时必须把这一直流项加回去，否则整条曲线会整体偏移。"
     addHint(r, "把 K 从 1 逐步加到 40，观察跳变附近振荡宽度变窄但峰值超调几乎不变。")
     addHint(r, "切换方波/三角波，比较谐波幅度衰减速度（1/k 与 1/k²）。")
     return r
@@ -314,7 +319,7 @@ public func expFilter(p: Params): SimResult {
         b = c[0]
         a = c[1]
     }
-    let w = linW(256, fs)
+    let w = linW(256)
     let fHz = wToHz(w, fs)
     let magH = freqResponseMags(b, a, w)
     var sp = SigParam()

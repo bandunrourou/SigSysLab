@@ -223,7 +223,10 @@ public func fsCoefficients(onePeriod: Array<Float64>, harmonics: Int64): Array<F
         }
         re = re / Float64(n)
         im = im / Float64(n)
-        out.add(FSCoeff(k, sqrt(re * re + im * im) * 2.0, atan2(im, re)))
+        // k=0 是直流分量本身；k≥1 的三角形式幅度为 2|C_k|
+        let mag = sqrt(re * re + im * im)
+        let amp = if (k == 0) { mag } else { mag * 2.0 }
+        out.add(FSCoeff(k, amp, atan2(im, re)))
         k += 1
     }
     return out.toArray()

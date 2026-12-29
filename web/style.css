@@ -171,19 +171,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 .rp-bar { height: 5px; border-radius: 4px; background: #edf1f9; margin: 7px 0 8px; overflow: hidden; }
 .rp-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #34d399, #059669); transition: width .4s ease; }
 .rp-note { font-size: 11px; color: var(--faint); line-height: 1.5; }
-.rail-foot {
-  display: flex; align-items: center; gap: 9px;
-  padding: 13px 18px; border-top: 1px solid var(--line-2); background: var(--surface-2);
-}
-.uf-txt { display: flex; flex-direction: column; line-height: 1.35; }
-.uf-txt b { font-size: 12px; }
-.uf-txt span { font-size: 10px; color: var(--faint); }
-
-.uni-logo {
-  width: 40px; height: 40px; flex: 0 0 auto;
-  background: url("uni-logo.png") center/contain no-repeat;
-}
-.uni-logo.small { width: 26px; height: 26px; }
 
 /* ---------------- 主舞台 ---------------- */
 .stage { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; padding: 16px 22px; display: flex; }
@@ -201,10 +188,6 @@ ul { margin: 0; padding: 0; list-style: none; }
     var(--surface);
   border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow-2);
 }
-.hero-uni { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
-.hero-uni div { display: flex; flex-direction: column; line-height: 1.35; }
-.hero-uni b { font-size: 13px; letter-spacing: .01em; }
-.hero-uni span { font-size: 11px; color: var(--muted); }
 .hero-title { font-size: clamp(26px, 2.2vw, 34px); line-height: 1.18; letter-spacing: -.025em; font-weight: 750; }
 .hero-title em {
   font-style: normal;
@@ -385,25 +368,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 .prose p { font-size: 13.2px; line-height: 1.85; color: var(--ink-2); }
 .prose p + p { margin-top: 10px; }
 
-.route { display: flex; flex-direction: column; gap: 6px; }
-.route-item {
-  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
-  padding: 8px 10px; border: 1px solid transparent; border-radius: 10px;
-  background: var(--surface-2);
-  transition: background .16s, border-color .16s;
-}
-.route-item:hover { background: #eef4ff; border-color: #d6e3ff; }
-.route-item.done .ri-no { background: #ecfdf5; color: #047857; border-color: #bfe6d3; }
-.ri-no {
-  flex: 0 0 24px; height: 24px; display: grid; place-items: center;
-  border-radius: 7px; border: 1px solid var(--line); background: var(--surface);
-  font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--muted);
-}
-.ri-body { display: flex; flex-direction: column; min-width: 0; }
-.ri-body b { font-size: 12.6px; font-weight: 600; }
-.ri-body span { font-size: 11.3px; color: var(--muted); line-height: 1.5; }
-.ri-go { margin-left: auto; font-size: 11px; color: var(--brand); white-space: nowrap; }
-
 .tips li, .pitfalls li {
   position: relative; padding: 7px 0 7px 16px;
   font-size: 12.6px; line-height: 1.7; color: var(--ink-2);
@@ -539,8 +503,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .chip-btn:hover { background: var(--surface-2); color: var(--ink-2); }
 .chip-btn.on { background: var(--brand); border-color: var(--brand); color: #fff; box-shadow: 0 4px 10px -6px rgba(29,78,216,.8); }
-.canvas-wrap { position: relative; padding: 0 8px; }
-.canvas-wrap canvas { display: block; width: 100%; }
+.canvas-wrap { position: relative; padding: 0 8px; overflow: hidden; }
+/* 画布尺寸跟着 wrap 走：flex 收缩时若还用 canvas 的属性高度，图会溢出到下面的指标卡上 */
+.canvas-wrap canvas { display: block; width: 100%; height: 100%; }
 .chart .canvas-wrap { height: 302px; }
 .chart.sub .canvas-wrap { height: 232px; }
 .chart.field .canvas-wrap { height: 344px; }
@@ -877,15 +842,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 #viewDoc .lead-text { font-size: 12.9px; line-height: 1.7; }
 #viewDoc .body-text, #viewDoc .prose p { font-size: 12.5px; line-height: 1.7; }
 #viewDoc .formula { padding: 10px 12px; font-size: 12px; line-height: 1.7; }
-#viewDoc .route { display: grid; grid-template-columns: repeat(auto-fit, minmax(196px, 1fr)); gap: 5px; padding: 0; }
-#viewDoc .route-item { padding: 3px 7px; gap: 7px; }
-#viewDoc .route-item b { font-size: 10.8px; }
-#viewDoc .route-item .ri-no { flex-basis: 20px; height: 20px; font-size: 9.6px; border-radius: 6px; }
-#viewDoc .route-item .ri-body > span {
-  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
-  font-size: 9.9px; line-height: 1.4; margin-top: 1px;
-}
-#viewDoc .route-item .go { font-size: 10px; }
 #viewDoc .tips li, #viewDoc .pitfalls li { padding: 5px 0 5px 15px; font-size: 12.4px; line-height: 1.66; }
 #viewDoc #pitfalls { columns: 2; column-gap: 18px; }
 #viewDoc #pitfalls li { padding: 3px 0 3px 14px; }
@@ -989,8 +945,6 @@ ul { margin: 0; padding: 0; list-style: none; }
   #viewSim .params .controls { flex-direction: column; flex-wrap: nowrap; gap: 7px; }
   #viewSim .params .ctl { flex: 0 0 auto; }
   #viewSim .ctl label { font-size: 11.2px; }
-  #viewDoc .route { grid-template-columns: 1fr 1fr; }
-  #viewDoc .route-item .ri-body > span { -webkit-line-clamp: 2; }
 }
 @media (max-width: 1100px) {
   #viewSim .bench { grid-template-columns: 206px minmax(0, 1fr) 286px; }

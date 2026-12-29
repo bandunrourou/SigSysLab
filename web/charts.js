@@ -194,7 +194,8 @@
     var dpr = window.devicePixelRatio || 1;
     var rect = st.wrap.getBoundingClientRect();
     var W = Math.max(160, Math.round(rect.width));
-    var H = Math.max(120, Math.round(rect.height));
+    // 下限只保证「坐标轴 + 几条刻度」画得下（纵向留白共 66px）；wrap 被 flex 压矮时让画布跟着变矮，而不是溢出被裁
+    var H = Math.max(84, Math.round(rect.height));
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
@@ -299,7 +300,6 @@
       ctx.fillRect(pad.l, pad.t, pw, ph);
     }
 
-    var gx0 = heat.gx0, gx1 = heat.gx1, gy0 = heat.gy0, gy1 = heat.gy1;
     var X = function (v) { return pad.l + (v - gx0) / (gx1 - gx0) * pw; };
     var Y = function (v) { return pad.t + (gy1 - v) / (gy1 - gy0) * ph; };
     var rx = function (r) { return Math.abs(r / (gx1 - gx0) * pw); };
@@ -307,7 +307,8 @@
     var axisX = (gx0 <= 0 && gx1 >= 0) ? X(0) : pad.l;
 
     // 参考网格（白色半透明，叠在热力图上可读）
-    var tx = niceTicks(gx0, gx1, 7), ty = niceTicks(gy0, gy1, 6);
+    var tx = niceTicks(gx0, gx1, 7);
+    var ty = niceTicks(gy0, gy1, Math.max(2, Math.min(6, Math.round(ph / 34))));
     ctx.font = '11px ' + FONT;
     ctx.lineWidth = 1;
 
@@ -445,7 +446,7 @@
     }
 
     st.geo = {
-      kind: 'field', pad: pad, W: W, H: H,
+      kind: 'field', pad: pad, W: W, H: H, pw: pw, ph: ph,
       gx0: gx0, gx1: gx1, gy0: gy0, gy1: gy1, heat: heat, cap: cap
     };
   }
@@ -608,7 +609,8 @@
     var Y = function (v) { return pad.t + (ymax - v) / (ymax - ymin) * ph; };
     var axisX = (vx0 <= 0 && vx1 >= 0) ? X(0) : pad.l;
 
-    var ty = niceTicks(ymin, ymax, 6);
+    // 图被压矮时（矮屏 / 三栏挤压）减少纵向刻度，否则标签会叠在一起
+    var ty = niceTicks(ymin, ymax, Math.max(2, Math.min(6, Math.round(ph / 34))));
     var tx = niceTicks(vx0, vx1, 7);
 
     // 网格
@@ -737,7 +739,7 @@
     ctx.restore();
 
     st.geo = {
-      kind: 'cart', pad: pad, W: W, H: H,
+      kind: 'cart', pad: pad, W: W, H: H, pw: pw, ph: ph,
       vx0: vx0, vx1: vx1, ymin: ymin, ymax: ymax,
       X: X, Y: Y, db: st.db
     };
@@ -828,12 +830,12 @@
     var probe = st.probe;
     var g = st.geo;
     if (!probe || !g || g.kind !== 'field') return;
-    if (px < g.pad.l || px > g.W - g.pad.r || py < g.pad.t || py > g.H - g.pad.b) {
+    if (px < g.pad.l || px > g.pad.l + (g.pw || 0) || py < g.pad.t || py > g.pad.t + (g.ph || 0)) {
       probe.hidden = true; return;
     }
     var heat = g.heat;
-    var fx = g.gx0 + (px - g.pad.l) / (g.W - g.pad.l - g.pad.r) * (g.gx1 - g.gx0);
-    var fy = g.gy1 - (py - g.pad.t) / (g.H - g.pad.t - g.pad.b) * (g.gy1 - g.gy0);
+    var fx = g.gx0 + (px - g.pad.l) / Math.max(1, g.pw) * (g.gx1 - g.gx0);
+    var fy = g.gy1 - (py - g.pad.t) / Math.max(1, g.ph) * (g.gy1 - g.gy0);
     var col = clamp(Math.round((fx - heat.gx0) / (heat.gx1 - heat.gx0) * (heat.nx - 1)), 0, heat.nx - 1);
     var row = clamp(Math.round((heat.gy1 - fy) / (heat.gy1 - heat.gy0) * (heat.ny - 1)), 0, heat.ny - 1);
     var v = heat.grid && heat.grid[row * heat.nx + col] || 0;
@@ -898,7 +900,8 @@
       if (st.dragging) {
         var g0 = st.geo;
         if (g0 && g0.kind === 'cart') {
-          var dxv = (st.dragging.px - px) / (g0.padW || 1) * (g0.vx1 - g0.vx0);
+          // 平移量按「绘图区宽度」换算：1px 位移对应 pw 份的取值宽度，否则会一拖就飞
+          var dxv = (st.dragging.px - px) / (g0.pw || 1) * (g0.vx1 - g0.vx0);
           if (st.dragging.base) {
             st.view = {
               xmin: st.dragging.base.xmin + dxv,
@@ -1071,6 +1074,9 @@
       ctx.restore();
     }
     paint();
+    // 总览视图每次切回都会调用 demo()，重复 new ResizeObserver 会一直叠加，这里只注册一次
+    if (canvas.__demoWatched) return;
+    canvas.__demoWatched = true;
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(paint).observe(wrap);
     } else {
