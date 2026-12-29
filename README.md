@@ -243,7 +243,7 @@ SigSysLab.exe export gibbs "wave=square&K=20&periods=5" out.json   # 导出结�
 | 编译 | `cjpm build` | 产物 `target\release\bin\main.exe`（约 5.7 MB） |
 | 一键重建 | `.\run.ps1 -Rebuild` | 打包 + 编译 + 重启服务 |
 | 数值自检 | `main.exe selftest` | 25 项：FFT 峰值、卷积结合律、滤波器增益、采样重建、FT/LT/ZT 极点映射、状态叠加律与能控能观 |
-| 仓库校验 | `python scripts/verify_repo.py` | 内嵌资源与 `web/` 逐字节一致、9 份 docx 完整、`dist/` 发布包齐备 |
+| 仓库校验 | `python scripts/verify_repo.py` | 内嵌资源与 `web/` 内容一致（换行按 LF 归一）、9 份 docx 完整、`dist/` 发布包齐备 |
 | 前端冒烟 | `.\tools\cdp_smoke.ps1` | 三视图切换、控制台报错、关键 DOM 与图表挂载 |
 | 布局回归 | `.\tools\cdp_probe.ps1` | 各分辨率下的溢出量、缩放比、列高，用于守住「一屏无滚动条」 |
 
