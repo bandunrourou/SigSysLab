@@ -572,7 +572,8 @@
       xlabel: d.xlabel || 't', ylabel: d.ylabel || 'x',
       xUnit: unitOf(d.xlabel), yUnit: '',
       dbable: dbMain, accent: '#2563eb', heatLabel: heatLabelOf(main), aspectEqual: !!heatLabelOf(main),
-      meanRows: /^时间/.test(d.xlabel || '')
+      meanRows: /^时间/.test(d.xlabel || ''),
+      dc: (typeof d.dc === 'number' && isFinite(d.dc)) ? d.dc : null
     });
 
     if (sub.length) {

@@ -830,13 +830,22 @@
         meanTxt +
         '<b>' + val + '</b></div>';
     }).join('');
-    probe.innerHTML = head + body;
+    probe.innerHTML = head + body + dcLine(st);
     var wrapW = st.wrap.clientWidth;
     var left = px + 14;
     var need = probe.offsetWidth || 170;
     if (left + need > wrapW - 6) left = px - need - 14;
     probe.style.left = Math.max(6, left) + 'px';
     probe.style.top = '10px';
+  }
+
+  /** 理论直流分量（后端 dc 字段，目前只有实验四给）：与上面各行的采样均值互为对照 */
+  function dcLine(st) {
+    var v = st.cfg.dc;
+    if (v == null || !isFiniteNum(v) || st.db) return '';
+    var note = st.cfg.dcNote || '理论值 A·(2·duty − 1)，与上方采样均值互为对照';
+    var txt = (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3);
+    return '<div class="pr-dc" title="' + escapeHtml(note) + '">直流分量 D = ' + txt + '</div>';
   }
 
   function escapeHtml(s) {

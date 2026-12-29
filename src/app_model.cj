@@ -135,6 +135,9 @@ public struct SimResult {
     public var xlabel2: String
     public var ylabel2: String
     public var note: String
+    // 理论直流分量（周期波形的周期均值 A·(2·duty−1)；hasDc 为 false 时不下发该字段）
+    public var dc: Float64
+    public var hasDc: Bool
     public var series: ArrayList<Series>
     public var metrics: ArrayList<(String, Float64)>
     public var hints: ArrayList<String>
@@ -146,6 +149,8 @@ public struct SimResult {
         this.xlabel2 = "频率 f / Hz"
         this.ylabel2 = "幅度"
         this.note = ""
+        this.dc = 0.0
+        this.hasDc = false
         this.series = ArrayList<Series>()
         this.metrics = ArrayList<(String, Float64)>()
         this.hints = ArrayList<String>()
@@ -221,7 +226,12 @@ public func resultToJson(r: SimResult): String {
     sb.append(jsonEscape(r.ylabel2))
     sb.append("\",\"note\":\"")
     sb.append(jsonEscape(r.note))
-    sb.append("\",\"series\":[")
+    sb.append("\"")
+    if (r.hasDc) {
+        sb.append(",\"dc\":")
+        sb.append(fmtNum(r.dc))
+    }
+    sb.append(",\"series\":[")
     var i: Int64 = 0
     while (i < r.series.size) {
         let s = r.series[i]
