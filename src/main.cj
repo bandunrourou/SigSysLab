@@ -20,6 +20,7 @@ public func printHelp(): Unit {
     println("  guide <exp>                  输出该实验的分步引导书（目标/步骤/思考题/误区）")
     println("  guides                       输出全部实验的学习路径总览")
     println("  experiments                  列出全部实验名")
+    println("  bench [workers] [iters]      并发压测：workers 线程各跑 iters 次 FFT/RK4，输出 P50/P95/P99（ms）")
     println("")
     println("实验：signal / convolution / fourier / gibbs / filter / sampling / modulation")
     println("      transform / state（共 9 个）")
@@ -46,6 +47,24 @@ main(args: Array<String>): Int64 {
     } else if (cmd == "netinfo") {
         // 教师排障用：打印局域网访问地址与端口
         println(lanInfoJson(UInt16(8770), detectLanIp()))
+        return 0
+    } else if (cmd == "bench") {
+        // M3-1 并发压测：bench [workers] [iters]，输出各场景时延分位 JSON（ms）
+        var workers: Int64 = 40
+        var iters: Int64 = 20
+        if (args.size > 1) {
+            match (Int64.tryParse(args[1])) {
+                case Some(v) => workers = v
+                case None => ()
+            }
+        }
+        if (args.size > 2) {
+            match (Int64.tryParse(args[2])) {
+                case Some(v) => iters = v
+                case None => ()
+            }
+        }
+        println(benchRun(workers, iters))
         return 0
     } else if (cmd == "selftest") {
         return runSelfTest()

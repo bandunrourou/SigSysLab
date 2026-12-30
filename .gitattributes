@@ -3,3 +3,10 @@
 web/* text eol=lf
 ## 启动脚本必须是纯 ASCII + CRLF，按字节保存，不做换行转换
 *.bat -text
+## 二进制/容器格式按字节原样入库（否则 core.autocrlf 会把 LF 改成 CRLF，破坏 docx 容器与 DLL）
+*.sigpkg -text
+*.docx -text
+*.pptx -text
+*.dll -text
+*.exe -text
+*.png -text

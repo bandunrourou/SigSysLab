@@ -4,7 +4,7 @@
 > 二者冲突时，以本文件为准；本文件未覆盖的细节，沿用 README 与 `web/README.md`（前端布局算法说明）。
 
 - 规范版本：spec v3（2026-12-30，M1-4/5/6 落地：检查点、教师看板、局域网与 CORS 受控；新增 §4.5 检查点契约）
-- 代码基线：`v0.1.1`（M1-1~M1-6 全部落地：提交接口、身份登记、参数种子、课中检查点、教师看板、局域网与访问控制；自检 30 项）
+- 代码基线：`v0.3.0`（M1/M2/M3-1~3 全部落地：提交接口、身份登记、参数种子、课中检查点、教师看板、局域网与访问控制、题库与评分、报告与归档、并发压测、回归套件、绿色包与机房分发；自检 36 项）
 - 许可证：MIT
 
 ---
@@ -28,7 +28,7 @@
 能力（已实现，不得回退）：
 
 - 9 个实验、54 个引导步骤，每个实验含讲义（目标/预备/公式/解读/观察/判据/误区/参数速查/思考题）与仿真台（参数面板 + 主图 + 副图 + 4 张指标卡 + 内核提示 + 分步引导）。
-- 后端 `GET /api?exp=<key>&<参数…>` 实时返回 `series / metrics / hints / guide`；内核 28 项数值/接口自检全通过（`main.exe selftest`）。
+- 后端 `GET /api?exp=<key>&<参数…>` 实时返回 `series / metrics / hints / guide`；内核 36 项数值/接口自检全通过（`main.exe selftest`）。
 - 前端三视图（总览 / 讲义 / 仿真台）在 1280×720 ~ 2560×1440 一屏无滚动条、无裁切。
 - 前端以 Base64 内嵌进 exe，单文件分发；Service Worker 提供离线壳。
 - 9 份 docx 实验报告（含 63 张按当前构建重截的截图）。
@@ -98,16 +98,27 @@ M1 完成判据：一节课 40 人，全部能提交、教师能在大屏看到�
 - 报告：`GET /report?token=&class=&exp=&sid=&name=` 生成 `.docx`（同时落盘 `data/<班级>/<实验>/<学号>/报告.docx`）。替换范围严格限定为五类占位：身份（`{{NAME}}/{{SID}}/{{CLASS}}/{{DATE}}/{{TEACHER}}`）、每步 `{{P<i>}}`（参数预设）/`{{M<i>}}`（实测指标）/`{{E<i>}}`（现象解释）、第五章汇总表同名行、`{{NOTE}}`（自动生成声明）与 `{{ANS}}`（学生版清空第六章答案）。**第三/五/八章的示例文风段落保留**，由 `{{NOTE}}` 声明请学生按本人实测改写。
 - 截图：`POST /shot?class=&exp=&sid=&step=` 收原始 PNG 字节（≤ 4 MB，校验 `89 50 4E 47` 签名），落 `data/<班级>/<实验>/<学号>/shot-<步>.png`，先写 tmp 再 rename；前端由 `shotCanvas()` 合成为 1440×900（标题 + 步骤 + 参数串 + 两图等比 contain，不拉伸）。
 - 归档：`GET /archive.zip?token=` 一次打包全班，结构 `每人目录/{报告.docx, 结果.json, 截图/shot-N.png}` + 根 `成绩.csv`（13 列、UTF-8 BOM）+ `归档说明.txt`；ZIP 为 store（不压缩）实现，CRC32 按标准向量自检，时间戳固定 1980-01-01 使输出可复现。
-- 自检：`main.exe selftest` 35/35（新增 #29–#33：rubric 判据/权重归一、题库三题型判分且答案不下发、四维评分满分 100 与缺项 0、ZIP CRC 标准向量与 PK 头尾、9 份模板与 docx 身份/参数替换）。
+- 自检：`main.exe selftest` 36/36（新增 #29–#33：rubric 判据/权重归一、题库三题型判分且答案不下发、四维评分满分 100 与缺项 0、ZIP CRC 标准向量与 PK 头尾、9 份模板与 docx 身份/参数替换）。
 
 ### M3 规模化与可持续（P2）
 
 | ID | 工作项 | 验收标准 | 影响文件 |
 | --- | --- | --- | --- |
-| M3-1 | 并发压测 | 脚本模拟 40/80 并发（`n=2048` FFT、RK4 积分），记录 P50/P95；P95 > 800ms 必须给优化方案 | `tools/` |
-| M3-2 | 截图与布局回归自动化 | 63 张报告截图、三档分辨率的「零滚动条 + 无裁切」断言可一条命令跑完并给出差异图 | `tools/cdp_probe.ps1`、新增批截脚本 |
-| M3-3 | 部署包与分发 | 绿色包 + 免安装 + 机房批量分发脚本；教师机一键起服务、学生机扫码进入 | `dist/`、`tools/` |
+| ✅ M3-1 | 并发压测（v0.3.0 已实现）| 40/80 并发跑 `n=2048` FFT 与 RK4 积分，记录 P50/P95；P95 > 800ms 必须给优化方案 | `src/app_bench.cj`、`src/main.cj`、`tools/bench_http.ps1`、`docs/perf-http.md` |
+| ✅ M3-2 | 截图与布局回归自动化（v0.3.0 已实现）| 20 个页面状态 × 三档分辨率的「零滚动条 + 无裁切」断言 + 1440×900 逐像素比对，一条命令跑完并给出差异图 | `tools/regress.ps1`、`docs/regress-baseline/`、`docs/regress-report.md` |
+| ✅ M3-3 | 部署包与分发（v0.3.0 已实现）| 绿色包 + 免安装 + 机房批量分发脚本；教师机一键起服务 | `packaging/`、`tools/package.ps1`、`tools/deploy-classroom.ps1`、`dist/` |
 | M3-4 | 平台边界（按机房实情决定） | macOS/Linux 构建可行性结论；平板触控与投影模式（大字号/高对比）是否纳入 | `run.ps1`、`web/style.css` |
+
+**M3 验收基线（v0.3.0 实测，回归时按此对齐）**
+
+- 压测（引擎侧，本机 24 逻辑核）：`SigSysLab.exe bench` 用 `spawn` 起 N 个 worker、每个跑 M 轮 `runExperiment` 全链路（参数解析 → 内核 → 序列/指标组装）。40 并发 × 20 轮：FFT P50 59.5 / P95 367.0 / P99 489.1 ms；RK4 P50 1.69 / P95 32.6 ms。80 并发 × 10 轮：FFT P50 130.5 / P95 662.9 / P99 1072.3 ms；RK4 P50 1.66 / P95 114.7 ms。P95 全在 800 ms 内（通过线），P99 在 80 并发时超线，余量说明写在 `docs/perf-http.md`。
+- 压测（HTTP 侧）：`tools/bench_http.ps1` 用系统自带 `curl.exe --parallel`，每档 200 请求打 `GET /api?exp=fourier&f&n=2048&win=hann`。40 并发 P50 47.8 / P95 112.7 / P99 125.9 ms、456.9 req/s；80 并发 P50 110.6 / P95 224.1 / P99 245.7 ms、362.4 req/s。
+- 分位口径：最近秩法 `idx = ceil(p·n) − 1` 夹到两端，`benchSelfCheckOk()` 用 1..100 样本校验 P50=50/P95=95/P99=99/max=100/mean≈50.5，作为自检 #34 的一部分。
+- 回归套件：`tools/regress.ps1` 一条命令覆盖 20 个状态（home + 9 个讲义 + 9 个仿真台 + 教师看板）× 1280×720 / 1440×900 / 2560×1440 三档几何断言，再在 1440×900 各截一张与 `docs/regress-baseline/` 逐像素比对（阈值 0.3%，单通道差 >24 记差异），输出 `docs/regress-report.md` 与 `tools/regress-out/diff-*.png`。判定口径：页面级（`docH==innerH`、`bodyH≤innerH`、`scrollW==innerW`）与文字类容器被 `overflow:hidden` 裁切 → 失败；图表容器自述高度超出可视区 → 记「提示」不失败（图表按容器重绘）。`-UpdateBaseline` 重拍基线。
+- 截图稳定性：脚本先落一次固定身份（`sigsyslab.who.v1` + `helpSeen`），避免首访「登记班级·学号·姓名」遮罩的淡入态进入基线；`Open-State` 等 `document.fonts.ready`，`Save-Shot` 连拍至两帧字节一致（否则公式换行位置不同会让同一状态在 0.06% 与 11.7% 之间跳）。
+- 打包：`tools/package.ps1` 从 `cjpm.toml` 取版本，产出 `dist/SigSysLab-v<ver>-win64/`（exe + 2 个运行时 DLL + LICENSE + `启动.bat` + `使用说明.txt` + 9 份 `.sigpkg`）、同名 zip 与 `dist/SHA256SUMS.txt`；脚本内置断言：恰好 1 个 exe、2 个 DLL、9 份模板、`启动.bat` 纯 ASCII、版本号已替换。
+- 分发：`tools/deploy-classroom.ps1 -MachinesFile lab.csv` 用 robocopy `/MIR` 镜像到 `\\<主机>\C$\SigSysLab`，逐文件比对源侧 SHA-256，写 `docs/deploy-report.md`；`-Start` 追加远程起服务（`SigSysLab.exe serve 8771`），`-DryRun` 只打印命令。目标机需开 `C$` 管理共享且当前账号有管理员权限。
+- 自检：`main.exe selftest` 36/36（新增 #34：分位口径 1..100 自检 + 2 worker 冒烟计数守恒）。
 
 ### 内容侧（与里程碑并行，不算版本功能）
 

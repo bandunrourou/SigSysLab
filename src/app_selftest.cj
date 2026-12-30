@@ -547,6 +547,14 @@ public func runSelfTest(): Int64 {
     } catch (e: Exception) {}
     check("个人报告自动生成（9 份模板、token 全替换、槽位守恒）", e33 < 0.5, e33)
 
+    // 34. 并发压测（M3-1）：分位口径正确 + 多 worker 压测能跑通且计数守恒
+    var e34 = 0.0
+    if (!benchSelfCheckOk()) { e34 += 1.0 }
+    let smoke = benchRun(2, 2)
+    if (!smoke.contains("\"ok\":true")) { e34 += 1.0 }
+    if (!smoke.contains("\"count\":4")) { e34 += 1.0 }
+    check("并发压测（分位口径 1..100 自检 + 2 worker 冒烟）", e34 < 0.5, e34)
+
     println("=== 结果: ${gPass} 通过, ${gFail} 失败 ===")
     return gFail
 }

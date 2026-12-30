@@ -154,4 +154,5 @@ GET /api?exp=<key>&<参数>  →  { series[], metrics[], hints[], guide{} }
 
 * `tools\cdp_probe.ps1 -Url <url> -Js "<表达式>"`：在页面里执行 JS 并打印结果，用来量 `scrollHeight / clientHeight`、核对「有没有溢出 / 滚动条」。
 
-* `tools\selftest`：`main.exe selftest` 跑 35 项内核自检（含评分口径、题库判分、ZIP、报告模板填充）。
+* `tools\selftest`：`main.exe selftest` 跑 36 项内核自检（含评分口径、题库判分、ZIP、报告模板填充、压测分位口径）。
+* `tools\regress.ps1`：20 个页面状态 × 1280×720 / 1440×900 / 2560×1440 的「零滚动条 + 文字不裁切」断言，外加 1440×900 逐像素比对；改过 CSS 先看它，别只看单页探针。

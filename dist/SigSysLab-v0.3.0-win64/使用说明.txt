@@ -1,0 +1,75 @@
+SigSysLab v0.3.0（预发布）—— 信号与系统虚拟仿真实验平台（离线绿色版 / Windows x64）
+=====================================================================
+
+版本说明：自 v0.0.6 起本平台改用 0.0.x 预发布编号，v0.1.0 起新增接口按 0.1.x 递增；v1.0.6 仍是
+上一版正式发布。v0.3.0 是「机房可运维」版本：内核自带并发压测（bench）、布局与截图回归可一条
+命令跑完（regress）、并给教师提供绿色包与整班批量分发脚本（deploy-classroom）。
+
+一、怎么用
+  1. 解压到任意目录（路径可含中文，建议不含空格），注意 templates 子目录必须和 exe 放在一起。
+  2. 双击「启动.bat」：后台最小化启动本地服务，随后全屏打开界面（Edge/Chrome 全屏窗口，
+     无标题栏、无标签栏、无收藏栏）。
+  3. 本机地址：http://127.0.0.1:8771/  （端口被占用时，改 启动.bat 里的 PORT）
+  4. 学生机访问（同一局域网）：双击「启动.bat /netinfo」，或看启动时打印的那行
+     「学生访问 http://192.168.x.x:8771/」，学生在自己电脑的浏览器里打开它即可。
+     地址不对（多网卡 / 虚拟机网卡）时，先在 cmd 里 set SIGSYSLAB_LAN=192.168.x.x 再启动。
+  5. 教师看板：http://127.0.0.1:8771/?page=teacher&token=teacher
+     口令缺省 teacher；要改就在启动前 set SIGSYSLAB_TOKEN=你的口令（学生端不需要口令）。
+  6. 退出全屏：Win+D 返回桌面；Alt+Tab 切换窗口；停止服务：任务管理器结束 SigSysLab.exe。
+
+二、v0.3.0 新增（M3 机房可运维）
+  1. 并发压测（内核自带，纯仓颉）：命令行 SigSysLab.exe bench [并发数] [每并发轮数]，
+     缺省 40 20；输出 JSON（count/p50/p95/p99/max/mean + verdict），并断言分位口径正确。
+     40 并发跑 n=2048 FFT 与 RK4 积分的实测数据见仓库 docs/perf-http.md。
+  2. 布局与截图回归：仓库 tools/regress.ps1 一条命令覆盖 20 个页面状态 × 三档分辨率
+     （1280×720 / 1440×900 / 2560×1440），断言无页面滚动条、文字不被裁切，并把 1440×900
+     截图与 docs/regress-baseline 逐像素比对，输出 docs/regress-report.md 与差异图。
+  3. 绿色包与分发：tools/package.ps1 一次性产出 dist/SigSysLab-v<版本>-win64 与同名 zip，
+     附 SHA256SUMS.txt；tools/deploy-classroom.ps1 按机器清单把平台 robocopy 到各机房机器，
+     逐机核对 SHA-256，可 -Start 让每台机器起服务。
+  4. 内核自检增至 36 项（新增并发压测分位口径与多 worker 冒烟）。
+
+三、目录说明
+  SigSysLab.exe            主程序（仓颉内核 + 内嵌前端，单文件即可跑页面）
+  libcangjie-runtime.dll   仓颉运行时（必须与 exe 同目录）
+  libboundscheck.dll       越界检查运行时（必须与 exe 同目录）
+  启动.bat                 一键启动脚本（纯 ASCII，可 /tab /window /nobrowser /netinfo /probe）
+  templates/*.sigpkg       9 份报告模板容器（token 化后的 docx，运行期由内核填数据并重打包）
+  LICENSE                  MIT
+
+四、环境变量（可选）
+  SIGSYSLAB_DATA      数据根目录，缺省 ./data（学生记录、截图、生成报告都在这里）
+  SIGSYSLAB_TOKEN     教师口令，缺省 teacher
+  SIGSYSLAB_LAN       强制指定学生访问用的局域网 IPv4
+  SIGSYSLAB_TEMPLATES 报告模板目录，缺省 ./templates
+  SIGSYSLAB_RUBRIC    评分口径文件路径，缺省读 ./rubric.json，读不到用内嵌副本
+  SIGSYSLAB_TEACHER   报告落款「指导教师」，缺省「任课教师」
+
+五、接口一览（全部由仓颉内核提供）
+  GET  /api?exp=<实验>&<参数>   仿真结果（波形、指标、指导书）
+  GET  /api?exp=catalog         实验目录与课内/课后属性
+  GET  /check?exp=&step=&...    课中检查点判据核验
+  POST /submit                  学生上报一条步骤记录（会追加到 jsonl）
+  GET  /quiz?exp=               取题（不含答案）    POST /quiz 交卷并判分
+  GET  /rubric                  评分口径原文与权重  POST /shot 上传 PNG 截图
+  GET  /board?token=            教师看板 JSON        GET  /export.csv?token= 全班 CSV
+  GET  /report?token=&sid=      个人报告 docx        GET  /archive.zip?token= 全班归档 zip
+  GET  /netinfo                 局域网访问地址
+
+六、自检与压测
+  SigSysLab.exe selftest        36 项数值/接口自检（含判据、题库、评分、ZIP、报告、压测口径）
+  SigSysLab.exe bench 40 20     40 并发各 20 轮压测（n=2048 FFT + RK4 积分），输出分位与结论
+
+七、机房批量分发（教师机）
+  1. 在教师机上准备共享或凭据，保证对目标机器 C$ 管理共享可写（通常需要域账号或本机管理员）。
+  2. 编辑一份机器清单（每行一台，写主机名或 IP），例如 lab.csv。
+  3. pwsh -File tools\deploy-classroom.ps1 -MachinesFile lab.csv -Source dist\SigSysLab-v0.3.0-win64
+     脚本用 robocopy 镜像到 \\<主机>\C$\SigSysLab，再逐机比对 SHA-256，最后打印对照表。
+  4. 加 -Start 可在分发后让每台机器起服务（SigSysLab.exe serve 8771，需目标机允许远程执行）。
+
+八、常见问题
+  * 页面空白：先用 /nobrowser 启动，再手动开 http://127.0.0.1:8771/ 看是否服务在跑。
+  * 端口占用：编辑 启动.bat 里的 set "PORT=8771" 换端口。
+  * 下载报告返回 404：说明 templates 目录丢了，重新解压整个压缩包。
+  * 归档里没有截图：学生没在仿真台点「上报截图」，报告里对应的图是占位图。
+  * 机房分发报「拒绝访问」：目标机未开 C$ 管理共享或当前账号无管理员权限，改用共享目录方式。

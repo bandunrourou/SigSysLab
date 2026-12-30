@@ -1,9 +1,9 @@
-SigSysLab v0.2.0（预发布）—— 信号与系统虚拟仿真实验平台（离线绿色版 / Windows x64）
+SigSysLab v@VERSION@（预发布）—— 信号与系统虚拟仿真实验平台（离线绿色版 / Windows x64）
 =====================================================================
 
-版本说明：自 v0.0.6 起本平台改用 0.0.x 预发布编号，v0.1.0 起新增接口按 0.1.x 递增；早前的
-v1.0.6 仍是上一版正式发布。v0.2.0 把「课内平台」的考核闭环补齐：可判分题库、单一事实源评分
-（rubric.json）、个人报告自动生成、全班归档导出，并把学生自仿真台采集的截图纳入报告与归档。
+版本说明：自 v0.0.6 起本平台改用 0.0.x 预发布编号，v0.1.0 起新增接口按 0.1.x 递增；v1.0.6 仍是
+上一版正式发布。v0.3.0 是「机房可运维」版本：内核自带并发压测（bench）、布局与截图回归可一条
+命令跑完（regress）、并给教师提供绿色包与整班批量分发脚本（deploy-classroom）。
 
 一、怎么用
   1. 解压到任意目录（路径可含中文，建议不含空格），注意 templates 子目录必须和 exe 放在一起。
@@ -17,17 +17,17 @@ v1.0.6 仍是上一版正式发布。v0.2.0 把「课内平台」的考核闭环
      口令缺省 teacher；要改就在启动前 set SIGSYSLAB_TOKEN=你的口令（学生端不需要口令）。
   6. 退出全屏：Win+D 返回桌面；Alt+Tab 切换窗口；停止服务：任务管理器结束 SigSysLab.exe。
 
-二、v0.2.0 新增（M2 考核闭环）
-  1. 随堂测验：讲义页点「随堂测验」，每个实验 3 题（实验六 4 题），含单选、多选、数值填空；
-     答案与容差只在内核里，判分由 POST /quiz 完成，答对一题计 1 分（同题可重答，取最高一次）。
-  2. 上报截图：仿真台点「上报截图」，页面把当前波形合成为 1440×900 PNG 并以原始字节
-     POST /shot 落盘（data/<班级>/<实验>/<学号>/shot-<步>.png），报告与归档都用这张图。
-  3. 个人报告：教师看板每行「下载报告」生成 .docx（GET /report），参数预设、实测指标、
-     现象解释、身份信息与全部截图按该生本次提交自动填好；缺截图的槽位用占位图，图片数量不变。
-  4. 归档导出：教师看板「归档 ZIP」（GET /archive.zip）一次打包全班，每人一个目录：
-     报告.docx + 结果.json + 截图/，根目录附成绩.csv（13 列，UTF-8 BOM）与归档说明.txt。
-  5. 评分口径：仓库根 rubric.json 是唯一事实源（步骤 40 + 指标 30 + 思考题 20 + 报告 10），
-     不存在 rubric.json 时用内嵌副本兜底；改权重只需改这一份文件。
+二、v0.3.0 新增（M3 机房可运维）
+  1. 并发压测（内核自带，纯仓颉）：命令行 SigSysLab.exe bench [并发数] [每并发轮数]，
+     缺省 40 20；输出 JSON（count/p50/p95/p99/max/mean + verdict），并断言分位口径正确。
+     40 并发跑 n=2048 FFT 与 RK4 积分的实测数据见仓库 docs/perf-http.md。
+  2. 布局与截图回归：仓库 tools/regress.ps1 一条命令覆盖 20 个页面状态 × 三档分辨率
+     （1280×720 / 1440×900 / 2560×1440），断言无页面滚动条、文字不被裁切，并把 1440×900
+     截图与 docs/regress-baseline 逐像素比对，输出 docs/regress-report.md 与差异图。
+  3. 绿色包与分发：tools/package.ps1 一次性产出 dist/SigSysLab-v<版本>-win64 与同名 zip，
+     附 SHA256SUMS.txt；tools/deploy-classroom.ps1 按机器清单把平台 robocopy 到各机房机器，
+     逐机核对 SHA-256，可 -Start 让每台机器起服务。
+  4. 内核自检增至 36 项（新增并发压测分位口径与多 worker 冒烟）。
 
 三、目录说明
   SigSysLab.exe            主程序（仓颉内核 + 内嵌前端，单文件即可跑页面）
@@ -52,15 +52,24 @@ v1.0.6 仍是上一版正式发布。v0.2.0 把「课内平台」的考核闭环
   POST /submit                  学生上报一条步骤记录（会追加到 jsonl）
   GET  /quiz?exp=               取题（不含答案）    POST /quiz 交卷并判分
   GET  /rubric                  评分口径原文与权重  POST /shot 上传 PNG 截图
-  GET  /board?token=            教师看板 JSON        GET /export.csv?token= 全班 CSV
-  GET  /report?token=&sid=      个人报告 docx        GET /archive.zip?token= 全班归档 zip
+  GET  /board?token=            教师看板 JSON        GET  /export.csv?token= 全班 CSV
+  GET  /report?token=&sid=      个人报告 docx        GET  /archive.zip?token= 全班归档 zip
   GET  /netinfo                 局域网访问地址
 
-六、自检
-  SigSysLab.exe selftest        35 项数值/接口自检（含判据、题库、评分、ZIP、报告生成）
+六、自检与压测
+  SigSysLab.exe selftest        36 项数值/接口自检（含判据、题库、评分、ZIP、报告、压测口径）
+  SigSysLab.exe bench 40 20     40 并发各 20 轮压测（n=2048 FFT + RK4 积分），输出分位与结论
 
-七、常见问题
+七、机房批量分发（教师机）
+  1. 在教师机上准备共享或凭据，保证对目标机器 C$ 管理共享可写（通常需要域账号或本机管理员）。
+  2. 编辑一份机器清单（每行一台，写主机名或 IP），例如 lab.csv。
+  3. pwsh -File tools\deploy-classroom.ps1 -MachinesFile lab.csv -Source dist\SigSysLab-v@VERSION@-win64
+     脚本用 robocopy 镜像到 \\<主机>\C$\SigSysLab，再逐机比对 SHA-256，最后打印对照表。
+  4. 加 -Start 可在分发后让每台机器起服务（SigSysLab.exe serve 8771，需目标机允许远程执行）。
+
+八、常见问题
   * 页面空白：先用 /nobrowser 启动，再手动开 http://127.0.0.1:8771/ 看是否服务在跑。
   * 端口占用：编辑 启动.bat 里的 set "PORT=8771" 换端口。
   * 下载报告返回 404：说明 templates 目录丢了，重新解压整个压缩包。
   * 归档里没有截图：学生没在仿真台点「上报截图」，报告里对应的图是占位图。
+  * 机房分发报「拒绝访问」：目标机未开 C$ 管理共享或当前账号无管理员权限，改用共享目录方式。

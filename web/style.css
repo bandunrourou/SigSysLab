@@ -892,6 +892,12 @@ ul { margin: 0; padding: 0; list-style: none; }
 @media (max-height: 840px) {
   #viewSim #subCard.field { flex: 2.5 1 0; }
   #viewSim #subCard.field .canvas-wrap { min-height: 108px; }
+  /* 720p 下副图卡曾整体高出 10px 被 overflow:hidden 静默裁掉：把标题与图例的留白收掉
+     （选择器带 #subCard，避免被后面的 #viewSim .chart-head 覆盖） */
+  #viewSim #subCard .chart-head { padding: 3px 12px 1px; }
+  #viewSim #subCard .chart-head h2 { font-size: 11.6px; }
+  #viewSim #subCard .legend { padding: 1px 12px 2px; gap: 3px; }
+  #viewSim #subCard .canvas-wrap { min-height: 68px; }
 }
 #viewSim .chart .canvas-wrap { height: auto; flex: 1 1 auto; min-height: 82px; }
 #viewSim .canvas-wrap { min-height: 0; }

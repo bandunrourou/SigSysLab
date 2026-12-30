@@ -20,3 +20,8 @@ data/
 # 模板容器与构建中间产物（由 tools/prepare_templates.py 生成，随 dist 分发）
 /build/
 tools/_recon_*.py
+
+# 回归输出（截图/差异图）与临时日志
+tools/regress-out/
+tools/_regress_*.log
+/dist/*.zip

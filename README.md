@@ -7,16 +7,16 @@
 
 基于 **仓颉编程语言（Cangjie 1.0.6）** 的信号与系统交互式虚拟仿真实验平台
 
-![Cangjie](https://img.shields.io/badge/Cangjie-1.0.6-blue) ![Release](https://img.shields.io/badge/Release-v0.2.0-green) ![Self--test](https://img.shields.io/badge/Self--test-35%2F35-green) ![One--screen](https://img.shields.io/badge/UI-%E4%B8%80%E5%B1%8F%E6%97%A0%E6%BB%9A%E5%8A%A8%E6%9D%A1-9cf) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-orange)
+![Cangjie](https://img.shields.io/badge/Cangjie-1.0.6-blue) ![Release](https://img.shields.io/badge/Release-v0.3.0-green) ![Self--test](https://img.shields.io/badge/Self--test-36%2F36-green) ![One--screen](https://img.shields.io/badge/UI-%E4%B8%80%E5%B1%8F%E6%97%A0%E6%BB%9A%E5%8A%A8%E6%9D%A1-9cf) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-orange)
 
 </div>
 
-> **最新预发布 [v0.2.0 Pre-release](https://github.com/bandunrourou/SigSysLab/releases/tag/v0.2.0)** ·
-> [下载 Windows x64 绿色包（zip，3.6 MB）](https://github.com/bandunrourou/SigSysLab/releases/download/v0.2.0/SigSysLab-v0.2.0-win64.zip) ·
+> **最新预发布 v0.3.0 Pre-release** ·
+> [下载 Windows x64 绿色包（zip）](https://github.com/bandunrourou/SigSysLab/releases) ·
 > [GitCode 镜像](https://gitcode.com/bandun/SigSysLab) ·
-> SHA-256 `d1bc186e71c66ee46990d1f3995dd3e34183b63d4f393f423a402c627ac806cd`
+> 包内 `SHA256SUMS.txt` 列出每个文件的 SHA-256
 >
-> 版本编号自 **v0.0.6** 起改用 `0.0.x` 预发布序列；v0.1.0 起新增接口按 `0.1.x` 递增，**v0.2.0 起补上评分与报告（M2），按 spec §11.2 升 `0.2.x`**。上一版预发布为 [v0.1.1](https://github.com/bandunrourou/SigSysLab/releases/tag/v0.1.1)，上一版正式发布仍是 [v1.0.6](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.6)。
+> 版本编号自 **v0.0.6** 起改用 `0.0.x` 预发布序列；v0.1.0 起新增接口按 `0.1.x` 递增，v0.2.0 补上评分与报告（M2），**v0.3.0 补上机房可运维（M3）**。上一版预发布为 [v0.2.0](https://github.com/bandunrourou/SigSysLab/releases/tag/v0.2.0)，上一版正式发布仍是 [v1.0.6](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.6)。
 
 <p align="center">
   <img src="docs/shot-home.png" alt="SigSysLab 总览页" width="960">
@@ -28,11 +28,11 @@
 
 | 仿真实验 | 分步引导 | 内核自检 | 实验报告 |
 | :---: | :---: | :---: | :---: |
-| **9 个**（205 分钟学习路径） | **54 步** / 27 道思考题 / 28 道随堂测验题 / 62 条参数说明 / 27 条常见误区 | **35 项**，全部通过 | **9 份** docx，共 63 张运行截图；学生报告可一键生成 |
+| **9 个**（205 分钟学习路径） | **54 步** / 27 道思考题 / 28 道随堂测验题 / 62 条参数说明 / 27 条常见误区 | **36 项**，全部通过 | **9 份** docx，共 63 张运行截图；学生报告可一键生成 |
 
 ## 目录
 
-- [v0.2.0 更新要点](#changelog)
+- [v0.3.0 更新要点](#changelog)
 - [快速开始](#quick-start)
 - [教师：一节课怎么用](#teacher-flow)
 - [实验清单](#experiments)
@@ -48,6 +48,16 @@
 
 <a id="changelog"></a>
 
+## v0.3.0 更新要点（M3：机房可运维）
+
+这一版不谈新功能，只解决「搬进机房之后怎么证明它扛得住、怎么保证没改坏、怎么一次装完一个班」这三件事。对应 [spec.md](spec.md) 的 **M3-1 / M3-2 / M3-3**。
+
+1. **并发压测（M3-1）**：内核自带 `bench` 子命令（纯仓颉，用 `spawn` 起 worker，不引外部压测框架）。`SigSysLab.exe bench 40 20` 让 40 个并发各跑 20 轮**学生真实链路**（参数解析 → `n=2048` FFT / RK4 积分 → 序列与指标组装），输出 `count/p50/p95/p99/max/mean` 与结论。本机 24 逻辑核实测：40 并发 FFT P50 59.5 / P95 367.0 ms，80 并发 FFT P50 130.5 / P95 662.9 ms（P95 全在 800 ms 通过线内，P99 在 80 并发时 1072.3 ms，余量说明见 [docs/perf-http.md](docs/perf-http.md)）。HTTP 层另用系统自带 `curl --parallel` 打 40/80 并发各 200 请求：P95 112.7 / 224.1 ms，吞吐 456.9 / 362.4 req/s。
+2. **布局与截图回归（M3-2）**：`tools/regress.ps1` 一条命令跑完 20 个页面状态（总览 + 9 个讲义 + 9 个仿真台 + 教师看板）× 1280×720 / 1440×900 / 2560×1440 三档，断言「无页面滚动条 + 文字不被裁切」，再在 1440×900 逐像素比对 `docs/regress-baseline/`，差异超 0.3% 输出差异图。报告在 [docs/regress-report.md](docs/regress-report.md)。这一轮正是靠它发现 720p 下副图卡被 `overflow:hidden` 静默裁掉 10px，改 CSS 后全绿。
+3. **绿色包与分发（M3-3）**：`tools/package.ps1` 从 `cjpm.toml` 取版本，一次产出 `dist/SigSysLab-v<版本>-win64/`（exe + 2 个运行时 DLL + LICENSE + `启动.bat` + `使用说明.txt` + 9 份模板）、同名 zip 和 `SHA256SUMS.txt`，并内置「恰 1 个 exe / 2 个 DLL / 9 份模板 / `启动.bat` 纯 ASCII」断言。`tools/deploy-classroom.ps1 -MachinesFile lab.csv` 用 robocopy 镜像到各机房机器、逐文件核对 SHA-256、可 `-Start` 让每台机器起服务，输出去 `docs/deploy-report.md`。
+4. **自检扩到 36 项**：新增「分位口径 1..100 自检 + 2 worker 冒烟计数守恒」，`selftest` 仍 0 失败。
+5. **截图回归为什么可信**：脚本先把固定身份写进 `localStorage`（否则首访「登记班级·学号·姓名」遮罩会带着淡入动画进基线），再等 `document.fonts.ready`、连拍至两帧字节一致才落盘——不这么做，同一个讲义状态会在 0.06% 和 11.7% 之间乱跳，回归就等于没跑。
+
 ## v0.2.0 更新要点（M2：能自动评分、自动出报告）
 
 这一版把考核闭环补齐，SigSysLab 从「一节课能跑起来」变成「一节课能判分交差」：随堂测验由内核判分，评分口径收进一份 `rubric.json`，每人的报告和全班的归档都能一键出。对应开发规范 [spec.md](spec.md) 的 **M2-1 / M2-2 / M2-3 / M2-4**。
@@ -57,7 +67,7 @@
 3. **报告自动生成（M2-3）**：教师看板每行「下载报告」直出 `.docx`（`GET /report`）。内核按该生本次提交的参数重算指标，把**参数预设、实测指标、现象解释、身份信息、全部截图**填进原有模板的对应位置，判据命中的步骤顺带写入「内核判据「…」核验为达标」；图片数量与版式一张不变，缺图的槽位用「此步截图未采集」占位图。模板在交付包里以 `templates/*.sigpkg` 随包分发（9 份，2.2 MB），运行期由纯仓颉完成 token 替换与 ZIP 组装。
 4. **归档导出（M2-4）**：看板「归档 ZIP」（`GET /archive.zip`）一次打包全班，每人一个目录 `报告.docx + 结果.json + 截图/shot-N.png`，根目录附 13 列 `成绩.csv`（UTF-8 BOM）和 `归档说明.txt`；ZIP 由仓颉按 store 方式自写（CRC32 按标准向量自检），时间戳固定，同样输入出同样字节。
 5. **截图进报告**：仿真台新增「上报截图」，把当前波形合成为 1440×900 PNG 以原始字节上传（`POST /shot`，≤ 4 MB、校验 PNG 签名、先写临时文件再改名），这张图同时进个人报告与全班归档。
-6. **自检扩到 35 项**：新增「rubric 判据与权重归一」「三题型判分且答案不下发」「四维评分满分 100 与缺项 0」「ZIP CRC 标准向量与 PK 头尾」「9 份模板 + docx 身份/参数替换」五条断言，`selftest` 仍 0 失败。
+6. **自检扩到 36 项**：新增「rubric 判据与权重归一」「三题型判分且答案不下发」「四维评分满分 100 与缺项 0」「ZIP CRC 标准向量与 PK 头尾」「9 份模板 + docx 身份/参数替换」五条断言，`selftest` 仍 0 失败。
 
 <p align="center">
   <img src="docs/shot-teacher.png" alt="教师看板：按班级与实验汇总学生进度" width="960">
@@ -80,10 +90,10 @@
 
 ### 方式 A：绿色发布包（推荐，零依赖）
 
-适用于未安装仓颉工具链的 Windows x64 电脑，**无需联网**。解压 `SigSysLab-v0.2.0-win64.zip` 后目录内共 7 个文件 + 1 个模板目录：
+适用于未安装仓颉工具链的 Windows x64 电脑，**无需联网**。解压 `SigSysLab-v0.3.0-win64.zip` 后目录内共 7 个文件 + 1 个模板目录（另附 `SHA256SUMS.txt` 供核对）：
 
 ```
-SigSysLab-v0.2.0-win64/
+SigSysLab-v0.3.0-win64/
 ├─ SigSysLab.exe              主程序（内核 + HTTP + 内嵌前端）
 ├─ libcangjie-runtime.dll     仓颉运行时，必须与 exe 同目录
 ├─ libboundscheck.dll         仓颉运行时依赖
@@ -176,7 +186,8 @@ cd D:\wbSpace\SigSysLab
 │  app_seed.cj          参数种子：按学号派生个体化扰动（防抄、可复现）      │
 │  app_records.cj       提交记录的 JSON 解析、字段校验与 data/ 落盘         │
 │  core_*.cj            数值内核：FFT、卷积、FIR/IIR、采样重建、FT/LT/ZT、RK4 │
-│  app_selftest.cj      30 项数值/接口自检（selftest 命令）                 │
+│  app_bench.cj        并发压测：分位统计、多 worker 压测（bench 命令）      │
+│  app_selftest.cj      36 项数值/接口自检（selftest 命令）                 │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -210,9 +221,14 @@ SigSysLab/
 │  ├─ rebuild.ps1           编译 + 打包 + 重启
 │  ├─ cdp_shot.ps1          CDP 全页截图
 │  ├─ cdp_probe.ps1         布局几何探针（溢出量、缩放比）
+│  ├─ bench_http.ps1        HTTP 层并发压测（curl --parallel 40/80 并发）
+│  ├─ regress.ps1           布局与截图回归（20 状态 × 三档 + 逐像素比对）
+│  ├─ package.ps1           绿色包打包（dist + zip + SHA256SUMS）
+│  ├─ deploy-classroom.ps1  机房批量分发与逐机哈希核对
 │  └─ cdp_smoke.ps1         前端冒烟测试（控制台报错、关键 DOM）
 ├─ scripts/                 仓库校验：verify_repo.py、社交预览生成
-├─ dist/                    绿色发布包（exe + 运行时 DLL + templates/ + 启动.bat）
+├─ packaging/               打包源文件：启动.bat、使用说明.txt（含 @VERSION@ 占位）
+├─ dist/                    绿色发布包（exe + 运行时 DLL + templates/ + 启动.bat + SHA256SUMS.txt）
 ├─ build/templates/         9 份 .sigpkg 模板容器（由 prepare_templates.py 生成）
 ├─ assets/                  报告用图：report-overview.png、report-placeholder.png
 ├─ data/                    学生提交记录（运行时生成，按班级/实验/学号分目录，已忽略）
@@ -221,7 +237,7 @@ SigSysLab/
 ├─ reports/                 9 份实验报告（docx，含运行截图，同时是报告模板源）
 ├─ rubric.json              评分口径唯一事实源（权重 40/30/20/10 + 15 条指标容差）
 ├─ run.ps1 / run.cmd        一键运行
-└─ cjpm.toml                仓颉工程定义（version 0.2.0，cjc 1.0.6）
+└─ cjpm.toml                仓颉工程定义（version 0.3.0，cjc 1.0.6）
 ```
 
 <a id="usage"></a>
@@ -352,12 +368,13 @@ GET  /archive.zip?token=&class=&exp=       → application/zip（全班归档）
 
 ```bash
 SigSysLab.exe serve 8771          # 启动 HTTP 服务（默认端口 8770），并打印学生访问地址与教师看板 URL
-SigSysLab.exe selftest            # 35 项数值/接口自检
+SigSysLab.exe selftest            # 36 项数值/接口自检
 SigSysLab.exe netinfo             # 打印本机局域网 IP 与可访问 URL（排障用）
 SigSysLab.exe experiments         # 列出 9 个实验 key
 SigSysLab.exe guide gibbs         # 输出某实验的引导书 JSON
 SigSysLab.exe guides              # 输出全部实验的学习路径总览
 SigSysLab.exe export gibbs "wave=square&K=20&periods=5" out.json   # 导出结果
+SigSysLab.exe bench 40 20        # 并发压测：40 个 worker 各 20 轮（n=2048 FFT + RK4），输出 P50/P95/P99 与结论
 ```
 
 <a id="quality"></a>
@@ -370,10 +387,14 @@ SigSysLab.exe export gibbs "wave=square&K=20&periods=5" out.json   # 导出结�
 | 打包模板 | `python tools\prepare_templates.py` | `reports/*.docx` → `build/templates/*.sigpkg`（仅在改过报告模板时需要，产物随包进 `dist/.../templates/`） |
 | 编译 | `cjpm build` | 产物 `target\release\bin\main.exe`（约 7.5 MB） |
 | 一键重建 | `.\run.ps1 -Rebuild` | 打包 + 编译 + 重启服务 |
-| 数值自检 | `main.exe selftest` | 35 项：FFT 峰值、卷积结合律、滤波器增益、采样重建、FT/LT/ZT 极点映射、状态叠加律与能控能观，参数种子可复现、结果回传实参、提交记录校验，检查点判据可复现 / 教师看板聚合与 CSV 导出，以及评分口径归一、题库判分不下发答案、四维评分、ZIP CRC、9 份报告模板填充 |
+| 数值自检 | `main.exe selftest` | 36 项：FFT 峰值、卷积结合律、滤波器增益、采样重建、FT/LT/ZT 极点映射、状态叠加律与能控能观，参数种子可复现、结果回传实参、提交记录校验，检查点判据可复现 / 教师看板聚合与 CSV 导出，以及评分口径归一、题库判分不下发答案、四维评分、ZIP CRC、9 份报告模板填充 |
 | 仓库校验 | `python scripts/verify_repo.py` | 内嵌资源与 `web/` 内容一致（换行按 LF 归一）、9 份 docx 完整、`dist/` 发布包齐备、总览页自检项数 = `selftest` 实际通过项数 |
 | 前端冒烟 | `.\tools\cdp_smoke.ps1` | 三视图切换、控制台报错、关键 DOM 与图表挂载 |
-| 布局回归 | `.\tools\cdp_probe.ps1` | 各分辨率下的溢出量、缩放比、列高，用于守住「一屏无滚动条」 |
+| 布局回归 | `.\tools\cdp_probe.ps1` | 单个页面状态的溢出量、缩放比、列高（改布局时先用它定位） |
+| 全量回归 | `.\tools\regress.ps1` | 20 个状态 × 三档分辨率的零滚动条/无裁切断言 + 1440×900 逐像素比对，报告 `docs/regress-report.md`；`-UpdateBaseline` 重拍基线，`-Only doc-gibbs` 单跑 |
+| 并发压测 | `main.exe bench 40 20` / `.\tools\bench_http.ps1` | 内核侧走 `spawn` 多 worker，HTTP 侧用 `curl --parallel`；数据记入 `docs/perf-http.md` |
+| 打包发布 | `.\tools\package.ps1` | 产出 `dist/SigSysLab-v<版本>-win64/`、同名 zip 与 `SHA256SUMS.txt`，版本取自 `cjpm.toml` |
+| 机房分发 | `.\tools\deploy-classroom.ps1 -MachinesFile lab.csv` | robocopy 镜像到 `\\<主机>\C$\SigSysLab`，逐文件核对 SHA-256，`-Start` 远程起服务 |
 
 GitHub Actions（`.github/workflows/ci.yml`）在 Linux 上跑仓库校验，在 Windows 上直接运行 `dist/` 里的 exe 做 `selftest` 与 `experiments` 检查。
 
@@ -381,18 +402,18 @@ GitHub Actions（`.github/workflows/ci.yml`）在 Linux 上跑仓库校验，在
 
 ## 已知限制与维护约定
 
-- **平台**：发布包仅提供 Windows x64；源码理论上可跨平台编译，但 `run.ps1` 与浏览器应用窗口逻辑依赖 Windows。
+- **平台**：发布包仅提供 Windows x64；源码理论上可跨平台编译，但 `run.ps1` 与浏览器应用窗口逻辑依赖 Windows。`tools/deploy-classroom.ps1` 走 `C$` 管理共享，要求当前账号对目标机有管理员权限（未开共享或权限不足会报「拒绝访问」）。
 - **零滚动条是硬约束**：新增内容必须先进「高度链」，再靠多栏流与按比例微缩装下，不要用 `overflow:auto` 兜底。`web/README.md` 记录了分档断点与 `fitRail / fitScroll / fitDocMain` 的约定。
 - **隐藏视图不做尺寸判定**：视图 `display:none` 时容器高度为 0，布局算法需先判断可见性（`docVisible()`），否则缩放比会被压到下限并残留。
 - **技术栈优先仓颉**：新增接口、校验、统计、导出先写在仓颉侧（`core_*.cj` / `app_*.cj`）；不引入运行时旁挂进程，开发期脚本（`scripts/*.py`、`tools/*.ps1`）不进交付包。规范见 [spec.md §15](spec.md)。
 - **`tools/gen_labs.js` 会覆盖手改内容**：`web/labs.js` 早期由旧快照生成，现已手工维护，重跑该脚本前请先确认。
-- **前端改动后缓存**：`web/sw.js` 的 `CACHE` 名（当前 `sigsyslab-shell-v9`）需随发布递增，否则老用户可能拿到旧壳。
+- **前端改动后缓存**：`web/sw.js` 的 `CACHE` 名（当前 `sigsyslab-shell-v10`）需随发布递增，否则老用户可能拿到旧壳。
 - **报告模板随包**：`templates/*.sigpkg` 必须与 exe 同目录；改过 `reports/*.docx` 就先重跑 `prepare_templates.py` 再打包，否则包里仍是旧模板（`/report` 会 404 或填错位）。模板内部的守恒约束（`P/M/E/表行` 数量相等、媒体数 = 步数 + 1）由 `selftest` 与 `verify_repo.py` 双重守着。
 - **编码约定**：`run.ps1` 必须 UTF-8 with BOM；`启动.bat` 必须纯 ASCII + CRLF（避免 cmd 代码页乱码）。
 - **字节一致**：`.gitattributes` 把 `web/` 设为 `text eol=lf`、`*.bat` 设为 `-text`。前端资源统一以 LF 入库，`scripts/verify_repo.py` 比较内嵌 Base64 时会先把 CRLF 归一成 LF，所以在 Windows 与 Linux 检出都能通过；`tools/build_assets.ps1` 同样按 LF 编码。改完前端请重跑该脚本。
 - **提交记录目录**：`data/` 由 `serve` 进程的工作目录决定，绿色包里在 exe 同目录；被 `SIGSYSLAB_DATA` 覆盖时以该变量为准。仓库内已忽略 `data/`，不要把学生数据提交上来。
 - **局域网假设**：只监听 HTTP、只在可信校园网内使用。教师看板与 CSV 已有口令（`SIGSYSLAB_TOKEN`，缺省 `teacher`）、CORS 已收紧到本机与私有网段，但**仍无 HTTPS、无账号体系**；学生提交接口本身不校验口令（「谁都能交」是刻意取舍，保证断网也能留痕），不要把端口直接映射到公网。
-- **二维码未做**：局域网地址靠控制台打印 + `netinfo` 子命令获取，学生手输；纯仓颉 QR 编码留到 M3-3 部署包一起补。
+- **二维码仍未做**：M3-3 已交付绿色包与机房分发脚本，但「学生机扫码进入」还是没做——纯仓颉实现 QR 编码并本机解码验证的成本高于收益，局域网地址仍靠启动时打印 + `netinfo` 子命令获取，学生手输。
 
 <a id="license"></a>
 
