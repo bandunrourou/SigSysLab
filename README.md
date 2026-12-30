@@ -294,6 +294,7 @@ GitHub Actions（`.github/workflows/ci.yml`）在 Linux 上跑仓库校验，在
 - **平台**：发布包仅提供 Windows x64；源码理论上可跨平台编译，但 `run.ps1` 与浏览器应用窗口逻辑依赖 Windows。
 - **零滚动条是硬约束**：新增内容必须先进「高度链」，再靠多栏流与按比例微缩装下，不要用 `overflow:auto` 兜底。`web/README.md` 记录了分档断点与 `fitRail / fitScroll / fitDocMain` 的约定。
 - **隐藏视图不做尺寸判定**：视图 `display:none` 时容器高度为 0，布局算法需先判断可见性（`docVisible()`），否则缩放比会被压到下限并残留。
+- **技术栈优先仓颉**：新增接口、校验、统计、导出先写在仓颉侧（`core_*.cj` / `app_*.cj`）；不引入运行时旁挂进程，开发期脚本（`scripts/*.py`、`tools/*.ps1`）不进交付包。规范见 [spec.md §15](spec.md)。
 - **`tools/gen_labs.js` 会覆盖手改内容**：`web/labs.js` 早期由旧快照生成，现已手工维护，重跑该脚本前请先确认。
 - **前端改动后缓存**：`web/sw.js` 的 `CACHE` 名（当前 `sigsyslab-shell-v7`）需随发布递增，否则老用户可能拿到旧壳。
 - **编码约定**：`run.ps1` 必须 UTF-8 with BOM；`启动.bat` 必须纯 ASCII + CRLF（避免 cmd 代码页乱码）。
