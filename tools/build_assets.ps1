@@ -80,3 +80,84 @@ foreach ($m in $map) {
 $total = ($map | Measure-Object -Property Size -Sum).Sum
 Write-Output ('web_assets.cj 已生成：{0} 个资源，{1:N0} 字节原始数据，{2:N0} 字节源码' -f $map.Count, $total, $sb.Length)
 $map | ForEach-Object { Write-Output ('  {0,-24} {1,8:N0} 字节  ->  {2}' -f $_.Path, $_.Size, $_.Const) }
+
+# ---- rubric.json 内嵌副本（M2-2：单一事实源的内置兜底，磁盘上的 rubric.json 优先） ----
+$root = Split-Path -Parent $WebDir
+$rubricPath = Join-Path $root 'rubric.json'
+if (Test-Path -LiteralPath $rubricPath) {
+  $rbBytes = [IO.File]::ReadAllBytes($rubricPath)
+  $rbB64 = [Convert]::ToBase64String($rbBytes)
+  $rsb = New-Object System.Text.StringBuilder
+  [void]$rsb.AppendLine('package cjsim')
+  [void]$rsb.AppendLine('')
+  [void]$rsb.AppendLine('// 由 tools/build_assets.ps1 从 rubric.json 生成，请勿直接手改。')
+  [void]$rsb.AppendLine('// 绿色包内没有 rubric.json 时用这份内嵌副本算分，保证任何情况下都能评分。')
+  [void]$rsb.AppendLine('')
+  [void]$rsb.AppendLine('public let ASSET_RUBRIC_JSON: String =')
+  for ($i = 0; $i -lt $rbB64.Length; $i += $Chunk) {
+    $len = [Math]::Min($Chunk, $rbB64.Length - $i)
+    $piece = $rbB64.Substring($i, $len)
+    if ($i + $len -ge $rbB64.Length) {
+      [void]$rsb.AppendLine('    "' + $piece + '"')
+    } else {
+      [void]$rsb.AppendLine('    "' + $piece + '" +')
+    }
+  }
+  $rbOut = Join-Path $root 'src\rubric_asset.cj'
+  [IO.File]::WriteAllText($rbOut, $rsb.ToString(), (New-Object System.Text.UTF8Encoding($false)))
+  Write-Output ('rubric_asset.cj 已生成：{0:N0} 字节' -f $rbBytes.Length)
+} else {
+  Write-Output ('[WARN] 找不到 {0}，跳过 rubric 内嵌' -f $rubricPath)
+}
+
+# ---- 报告占位图内嵌（M2-3：学生没采截图时用它填满 media 槽位，图片数量保持不变） ----
+$phPath = Join-Path $root 'assets\report-placeholder.png'
+if (Test-Path -LiteralPath $phPath) {
+  $phBytes = [IO.File]::ReadAllBytes($phPath)
+  $phB64 = [Convert]::ToBase64String($phBytes)
+  $psb = New-Object System.Text.StringBuilder
+  [void]$psb.AppendLine('package cjsim')
+  [void]$psb.AppendLine('')
+  [void]$psb.AppendLine('// 由 tools/build_assets.ps1 从 assets/report-placeholder.png 生成，请勿直接手改。')
+  [void]$psb.AppendLine('// 1440×900 的「此步截图未采集」占位图，缺失截图的报告槽位用它兜底。')
+  [void]$psb.AppendLine('')
+  [void]$psb.AppendLine('public let ASSET_PLACEHOLDER_PNG_B64: String =')
+  for ($i = 0; $i -lt $phB64.Length; $i += $Chunk) {
+    $len = [Math]::Min($Chunk, $phB64.Length - $i)
+    $piece = $phB64.Substring($i, $len)
+    if ($i + $len -ge $phB64.Length) {
+      [void]$psb.AppendLine('    "' + $piece + '"')
+    } else {
+      [void]$psb.AppendLine('    "' + $piece + '" +')
+    }
+  }
+  $phOut = Join-Path $root 'src\report_asset.cj'
+  [IO.File]::WriteAllText($phOut, $psb.ToString(), (New-Object System.Text.UTF8Encoding($false)))
+  Write-Output ('report_asset.cj 已生成：{0:N0} 字节' -f $phBytes.Length)
+} else {
+  Write-Output ('[WARN] 找不到 {0}，跳过占位图内嵌' -f $phPath)
+}
+
+# ---- 报告首图（总览页）内嵌（M2-3：模板「图 1」是平台总览页，全班共用同一张） ----
+$ovPath = Join-Path $root 'assets\report-overview.png'
+if (Test-Path -LiteralPath $ovPath) {
+  $ovBytes = [IO.File]::ReadAllBytes($ovPath)
+  $ovB64 = [Convert]::ToBase64String($ovBytes)
+  $osb = New-Object System.Text.StringBuilder
+  [void]$osb.AppendLine('')
+  [void]$osb.AppendLine('// 1440×900 的平台总览页实拍，填报告模板的「图 1」。')
+  [void]$osb.AppendLine('public let ASSET_OVERVIEW_PNG_B64: String =')
+  for ($i = 0; $i -lt $ovB64.Length; $i += $Chunk) {
+    $len = [Math]::Min($Chunk, $ovB64.Length - $i)
+    $piece = $ovB64.Substring($i, $len)
+    if ($i + $len -ge $ovB64.Length) {
+      [void]$osb.AppendLine('    "' + $piece + '"')
+    } else {
+      [void]$osb.AppendLine('    "' + $piece + '" +')
+    }
+  }
+  [IO.File]::AppendAllText($phOut, "`n" + $osb.ToString(), (New-Object System.Text.UTF8Encoding($false)))
+  Write-Output ('report_asset.cj 追加总览图：{0:N0} 字节' -f $ovBytes.Length)
+} else {
+  Write-Output ('[WARN] 找不到 {0}，跳过总览图内嵌' -f $ovPath)
+}

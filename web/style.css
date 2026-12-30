@@ -1297,3 +1297,28 @@ body[data-view="teacher"] .who-chip { display: none; }  /* 学生身份 chip 与
 .tbl .ok { color: #047857; font-weight: 600; }
 .tbl .warn { color: #b45309; }
 .tbl .bad { color: #b42318; }
+
+/* ================= M2：随堂测验 / 截图上报 / 报告下载 ================= */
+.quiz-modal { width: min(920px, 94vw); max-height: 86vh; }
+.quiz-list { display: flex; flex-direction: column; gap: 12px; }
+.q-card { border: 1px solid var(--line, #e2e8f0); border-radius: 10px; padding: 12px 14px; background: #fff; }
+.q-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.q-no { font-weight: 700; color: #1d4ed8; font-size: 13px; }
+.q-kind { font-size: 11px; color: #64748b; border: 1px solid var(--line, #e2e8f0); border-radius: 999px; padding: 1px 8px; }
+.q-mark { margin-left: auto; font-size: 11px; }
+.q-mark.ok { color: #15803d; }
+.q-mark.bad { color: #b91c1c; }
+.q-stem { font-size: 13.5px; color: #0f172a; margin: 0 0 8px; line-height: 1.55; }
+.q-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+.q-opt { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #334155; cursor: pointer; }
+.q-opt input { accent-color: #1d4ed8; }
+.q-opt b { color: #1d4ed8; margin-right: 4px; }
+.q-num { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.q-num input { width: 160px; padding: 5px 8px; border: 1px solid var(--line, #e2e8f0); border-radius: 8px; font-size: 13px; }
+.q-why { margin: 8px 0 0; font-size: 12px; color: #334155; background: #f1f5f9; border-radius: 8px; padding: 8px 10px; line-height: 1.6; }
+.rep-link { color: #1d4ed8; text-decoration: none; font-size: 12px; }
+.rep-link:hover { text-decoration: underline; }
+.tbl td.ok { color: #15803d; font-weight: 600; }
+.tbl td.warn { color: #b45309; }
+.engine-tag.shot-tag.ok { color: #15803d; border-color: #86efac; }
+.engine-tag.shot-tag.bad { color: #b91c1c; border-color: #fca5a5; }

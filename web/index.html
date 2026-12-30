@@ -88,7 +88,7 @@
               <div class="kpi"><b>9</b><span>仿真实验</span></div>
               <div class="kpi"><b id="kpiSteps">—</b><span>引导步骤</span></div>
               <div class="kpi"><b id="kpiMinutes">—</b><span>建议学时（分钟）</span></div>
-              <div class="kpi"><b>30</b><span>内核自检项</span></div>
+              <div class="kpi"><b>35</b><span>内核自检项</span></div>
             </div>
           </div>
 
@@ -132,6 +132,7 @@
           </div>
           <div class="dh-side">
             <div class="dh-nav">
+              <button class="btn ghost sm" id="btnQuiz">随堂测验 <b id="quizBadge">0</b>/<b id="quizTotal">3</b></button>
               <button class="btn ghost sm" id="btnDocPrev">← 上一实验</button>
               <button class="btn ghost sm" id="btnDocNext">下一实验 →</button>
             </div>
@@ -212,8 +213,10 @@
             <span class="engine-tag" id="engineTag">引擎响应：—</span>
             <span class="engine-tag seed-tag" id="seedTag" title="按学号派生的个体化参数扰动（连续量 ≤ ±3%）">种子 —</span>
             <span class="engine-tag submit-tag" id="submitTag" hidden>记录已提交</span>
+            <span class="engine-tag shot-tag" id="shotTag" hidden>截图已上报</span>
             <button class="btn ghost sm" id="btnSimDoc">讲义</button>
             <button class="btn ghost sm" id="btnShot">保存图片</button>
+            <button class="btn ghost sm" id="btnShotUp">上报截图</button>
             <button class="btn ghost sm" id="btnExport">导出 JSON</button>
           </div>
         </header>
@@ -307,6 +310,7 @@
             <input class="tk-input" id="teachToken" placeholder="教师口令" autocomplete="off" spellcheck="false">
             <button class="btn ghost sm" id="btnTeachLoad">刷新</button>
             <button class="btn ghost sm" id="btnTeachCsv">导出 CSV</button>
+            <button class="btn primary sm" id="btnTeachZip">归档 ZIP</button>
             <span class="engine-tag" id="teachStat">—</span>
           </div>
         </header>
@@ -329,10 +333,11 @@
                 <thead>
                   <tr>
                     <th>学号</th><th>姓名</th><th class="num">完成步数</th><th class="num">达标</th>
+                    <th class="num">思考题</th><th class="num">截图</th><th>报告</th><th class="num">总分</th><th>报告文件</th>
                     <th class="num">提交</th><th class="num">失败</th><th>最近提交</th><th class="num">用时(分)</th><th class="num">种子</th>
                   </tr>
                 </thead>
-                <tbody id="teachRows"><tr><td colspan="9" class="tbl-empty">载入中…</td></tr></tbody>
+                <tbody id="teachRows"><tr><td colspan="14" class="tbl-empty">载入中…</td></tr></tbody>
               </table>
             </div>
           </section>
@@ -397,6 +402,26 @@
       <span class="credit">学号同时用来派生参数种子（同一学号结果可复现）</span>
       <div class="grow"></div>
       <button class="btn primary" id="btnWhoSave">保存并进入</button>
+    </div>
+  </div>
+</div>
+
+<!-- ---------- 随堂测验（M2-1：单选 / 多选 / 数值填空，答案与容差在内核） ---------- -->
+<div class="modal-mask" id="quizModal" hidden>
+  <div class="modal quiz-modal" role="dialog" aria-modal="true" aria-labelledby="quizTitle">
+    <div class="modal-head">
+      <b id="quizTitle">随堂测验 · 内核判分</b>
+      <span class="hint" id="quizSub">作答后由仓颉内核判分，答对计入总分（20 分）</span>
+      <button class="modal-x" id="btnCloseQuiz" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="quiz-list" id="quizList">载入中…</div>
+    </div>
+    <div class="modal-foot">
+      <span class="credit" id="quizFoot">同题可重答，取最高一次计分</span>
+      <div class="grow"></div>
+      <button class="btn ghost" id="btnQuizAgain">重做</button>
+      <button class="btn primary" id="btnQuizClose2">知道了</button>
     </div>
   </div>
 </div>

@@ -17,3 +17,6 @@ tools/_extracted/
 # 学生提交记录（M1-1：data/<班级>/<exp>/<学号>.jsonl）
 /data/
 data/
+# 模板容器与构建中间产物（由 tools/prepare_templates.py 生成，随 dist 分发）
+/build/
+tools/_recon_*.py

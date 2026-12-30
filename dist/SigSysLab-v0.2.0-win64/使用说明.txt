@@ -1,0 +1,66 @@
+SigSysLab v0.2.0（预发布）—— 信号与系统虚拟仿真实验平台（离线绿色版 / Windows x64）
+=====================================================================
+
+版本说明：自 v0.0.6 起本平台改用 0.0.x 预发布编号，v0.1.0 起新增接口按 0.1.x 递增；早前的
+v1.0.6 仍是上一版正式发布。v0.2.0 把「课内平台」的考核闭环补齐：可判分题库、单一事实源评分
+（rubric.json）、个人报告自动生成、全班归档导出，并把学生自仿真台采集的截图纳入报告与归档。
+
+一、怎么用
+  1. 解压到任意目录（路径可含中文，建议不含空格），注意 templates 子目录必须和 exe 放在一起。
+  2. 双击「启动.bat」：后台最小化启动本地服务，随后全屏打开界面（Edge/Chrome 全屏窗口，
+     无标题栏、无标签栏、无收藏栏）。
+  3. 本机地址：http://127.0.0.1:8771/  （端口被占用时，改 启动.bat 里的 PORT）
+  4. 学生机访问（同一局域网）：双击「启动.bat /netinfo」，或看启动时打印的那行
+     「学生访问 http://192.168.x.x:8771/」，学生在自己电脑的浏览器里打开它即可。
+     地址不对（多网卡 / 虚拟机网卡）时，先在 cmd 里 set SIGSYSLAB_LAN=192.168.x.x 再启动。
+  5. 教师看板：http://127.0.0.1:8771/?page=teacher&token=teacher
+     口令缺省 teacher；要改就在启动前 set SIGSYSLAB_TOKEN=你的口令（学生端不需要口令）。
+  6. 退出全屏：Win+D 返回桌面；Alt+Tab 切换窗口；停止服务：任务管理器结束 SigSysLab.exe。
+
+二、v0.2.0 新增（M2 考核闭环）
+  1. 随堂测验：讲义页点「随堂测验」，每个实验 3 题（实验六 4 题），含单选、多选、数值填空；
+     答案与容差只在内核里，判分由 POST /quiz 完成，答对一题计 1 分（同题可重答，取最高一次）。
+  2. 上报截图：仿真台点「上报截图」，页面把当前波形合成为 1440×900 PNG 并以原始字节
+     POST /shot 落盘（data/<班级>/<实验>/<学号>/shot-<步>.png），报告与归档都用这张图。
+  3. 个人报告：教师看板每行「下载报告」生成 .docx（GET /report），参数预设、实测指标、
+     现象解释、身份信息与全部截图按该生本次提交自动填好；缺截图的槽位用占位图，图片数量不变。
+  4. 归档导出：教师看板「归档 ZIP」（GET /archive.zip）一次打包全班，每人一个目录：
+     报告.docx + 结果.json + 截图/，根目录附成绩.csv（13 列，UTF-8 BOM）与归档说明.txt。
+  5. 评分口径：仓库根 rubric.json 是唯一事实源（步骤 40 + 指标 30 + 思考题 20 + 报告 10），
+     不存在 rubric.json 时用内嵌副本兜底；改权重只需改这一份文件。
+
+三、目录说明
+  SigSysLab.exe            主程序（仓颉内核 + 内嵌前端，单文件即可跑页面）
+  libcangjie-runtime.dll   仓颉运行时（必须与 exe 同目录）
+  libboundscheck.dll       越界检查运行时（必须与 exe 同目录）
+  启动.bat                 一键启动脚本（纯 ASCII，可 /tab /window /nobrowser /netinfo /probe）
+  templates/*.sigpkg       9 份报告模板容器（token 化后的 docx，运行期由内核填数据并重打包）
+  LICENSE                  MIT
+
+四、环境变量（可选）
+  SIGSYSLAB_DATA      数据根目录，缺省 ./data（学生记录、截图、生成报告都在这里）
+  SIGSYSLAB_TOKEN     教师口令，缺省 teacher
+  SIGSYSLAB_LAN       强制指定学生访问用的局域网 IPv4
+  SIGSYSLAB_TEMPLATES 报告模板目录，缺省 ./templates
+  SIGSYSLAB_RUBRIC    评分口径文件路径，缺省读 ./rubric.json，读不到用内嵌副本
+  SIGSYSLAB_TEACHER   报告落款「指导教师」，缺省「任课教师」
+
+五、接口一览（全部由仓颉内核提供）
+  GET  /api?exp=<实验>&<参数>   仿真结果（波形、指标、指导书）
+  GET  /api?exp=catalog         实验目录与课内/课后属性
+  GET  /check?exp=&step=&...    课中检查点判据核验
+  POST /submit                  学生上报一条步骤记录（会追加到 jsonl）
+  GET  /quiz?exp=               取题（不含答案）    POST /quiz 交卷并判分
+  GET  /rubric                  评分口径原文与权重  POST /shot 上传 PNG 截图
+  GET  /board?token=            教师看板 JSON        GET /export.csv?token= 全班 CSV
+  GET  /report?token=&sid=      个人报告 docx        GET /archive.zip?token= 全班归档 zip
+  GET  /netinfo                 局域网访问地址
+
+六、自检
+  SigSysLab.exe selftest        35 项数值/接口自检（含判据、题库、评分、ZIP、报告生成）
+
+七、常见问题
+  * 页面空白：先用 /nobrowser 启动，再手动开 http://127.0.0.1:8771/ 看是否服务在跑。
+  * 端口占用：编辑 启动.bat 里的 set "PORT=8771" 换端口。
+  * 下载报告返回 404：说明 templates 目录丢了，重新解压整个压缩包。
+  * 归档里没有截图：学生没在仿真台点「上报截图」，报告里对应的图是占位图。

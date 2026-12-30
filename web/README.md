@@ -110,6 +110,12 @@ GET /api?exp=<key>&<参数>  →  { series[], metrics[], hints[], guide{} }
 
 * 教师看板（M1-5）：`?page=teacher` 时 `boot()` 不弹身份登记，`loadBoard()` 依次读 `/board`（先自动落到第一个班级、再落到该班第一个有实验记录的 key），渲染筛选 / KPI / 明细；口令存 `localStorage['sigsyslab.token']` 并回写 `?token=`，`403` 时把输入框标红并给出口令来源说明；「导出 CSV」直接用 `<a href="/export.csv?...">` 交给浏览器下载。
 
+* 随堂测验（M2-1）：讲义页「随堂测验 N/3」由 `openQuiz()` 拉 `GET /quiz` 渲染，三种题型（单选 / 多选 / 数值填空）统一交 `POST /quiz` 判分，答案与容差只在仓颉侧；进度存 `localStorage['sigsyslab.quiz.<班级>.<学号>.<实验>']`，同题取最高分；答错就地给解析。
+
+* 上报截图（M2-3）：`shotCanvas()` 把当前主图 / 副图等比 contain 进 1440×900 深色画布（标题 + 步骤 + 参数串），`toBlob` 后以原始 PNG 字节 `POST /shot`，失败只提示、不影响仿真。
+
+* 报告与归档（M2-3 / M2-4）：教师看板每行「下载报告」是 `/report?token&class&exp&sid&name` 的直链，「归档 ZIP」走 `exportArchive()` 拉 `/archive.zip` 后触发下载；两者与「导出 CSV」共用同一套口令门槛，未给口令时按钮同时禁用。
+
 * 进度存储键 `sigsyslab.progress.v1`：`{exps:{key:{step,done:[],vals:{}}}}`，刷新不丢、可「导出 JSON」交给实验报告。
 
 * 键盘：`←/→` 切上 / 下一步，`1–9` 切实验，`Esc` 关弹窗。
@@ -124,7 +130,7 @@ GET /api?exp=<key>&<参数>  →  { series[], metrics[], hints[], guide{} }
 
 * `index.html` 同步补了 `application-name`、`mobile-web-app-capable`、`apple-mobile-web-app-capable`/`-status-bar-style`、`apple-touch-icon`、`color-scheme`、`viewport-fit=cover`，Edge/Chrome/Safari 都能按应用模式识别。
 
-* `sw.js` 只缓存静态外壳（`/`、`index.html`、`style.css`、三个脚本、`manifest`、两张图标），`/api` 一律走网络；`app.js` 在 boot 末尾按 `isSecureContext && 'serviceWorker' in navigator` 注册，注册失败静默跳过。**清单里的文件必须真实存在**：`cache.addAll()` 只要有一个 404 就会整批 reject；改了前端还要把 `CACHE` 名（当前 `sigsyslab-shell-v5`）一起递增。
+* `sw.js` 只缓存静态外壳（`/`、`index.html`、`style.css`、三个脚本、`manifest`、两张图标），`/api` 一律走网络；`app.js` 在 boot 末尾按 `isSecureContext && 'serviceWorker' in navigator` 注册，注册失败静默跳过。**清单里的文件必须真实存在**：`cache.addAll()` 只要有一个 404 就会整批 reject；改了前端还要把 `CACHE` 名（当前 `sigsyslab-shell-v9`）一起递增。
 
 * 不想安装也可以：`run.ps1` 默认用 `Edge/Chrome --app=<url>` 打开（无标签栏 / 地址栏 / 收藏栏）；要连 Windows 标题栏一起去掉，用 `.\run.ps1 -Kiosk`（全屏 `--kiosk` + 独立临时配置目录，绕开已开着的浏览器实例；Alt+F4 退出）；`.\run.ps1 -TabMode` 回到普通标签页。
 
@@ -148,4 +154,4 @@ GET /api?exp=<key>&<参数>  →  { series[], metrics[], hints[], guide{} }
 
 * `tools\cdp_probe.ps1 -Url <url> -Js "<表达式>"`：在页面里执行 JS 并打印结果，用来量 `scrollHeight / clientHeight`、核对「有没有溢出 / 滚动条」。
 
-* `tools\selftest`：`main.exe selftest` 跑 25 项内核自检。
+* `tools\selftest`：`main.exe selftest` 跑 35 项内核自检（含评分口径、题库判分、ZIP、报告模板填充）。

@@ -5,7 +5,7 @@
 1. src/web_assets.cj 内嵌的 index.html / style.css / app.js 与 web/ 源文件内容一致
    （比较前把 CRLF 统一成 LF，避免不同平台检出时的换行差异被误判为内容差异）；
 2. reports/ 下 9 份 docx 均为完整 OOXML 包，且内嵌媒体数量不少于预期截图数；
-3. dist/ 发布包含主程序、两个仓颉运行时 DLL 与纯 ASCII + CRLF 的 启动.bat。
+3. dist/ 发布包含主程序、两个仓颉运行时 DLL、9 份 templates/*.sigpkg 报告模板与纯 ASCII + CRLF 的 启动.bat。
 
 用法：python scripts/verify_repo.py [仓库根目录]
 退出码 0 表示全部通过，1 表示存在失败项。
@@ -147,6 +147,16 @@ def check_dist(root: Path) -> None:
             fail("启动.bat 必须使用 CRLF 换行")
         else:
             ok(f"启动.bat 纯 ASCII + CRLF（{len(raw)} 字节）")
+
+        # M2-3：报告模板随包分发，缺了 /report 直接 404，且必须是 9 份
+        tdir = exe.parent / "templates"
+        pkgs = sorted(tdir.glob("*.sigpkg")) if tdir.exists() else []
+        if len(pkgs) != len(EXPECTED_IMAGES):
+            fail(f"templates/ 应有 {len(EXPECTED_IMAGES)} 份 .sigpkg 模板，实际 {len(pkgs)} 份")
+        else:
+            total = sum(p.stat().st_size for p in pkgs)
+            ok(f"报告模板 templates/*.sigpkg 就位（{len(pkgs)} 份，{total} 字节）")
+
 
 
 def check_selftest_kpi(root: Path) -> None:

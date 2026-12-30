@@ -1233,6 +1233,7 @@
     };
 
     $('btnShot').onclick = saveImage;
+    if ($('btnShotUp')) $('btnShotUp').onclick = uploadShot;
     $('btnExport').onclick = exportJson;
 
     $('btnHelp').onclick = function () { showHelp(true); };
@@ -1319,8 +1320,228 @@
     });
   }
 
-  function exportJson() {
-    if (!state.data) { toast('还没有可导出的结果'); return; }
+  /* ---------------- 截图上报（M2-3）：1440×900 合成 → POST /shot ---------------- */
+
+  function shotCanvas() {
+    var load = function (src) {
+      return new Promise(function (res, rej) {
+        var im = new Image();
+        im.onload = function () { res(im); };
+        im.onerror = rej;
+        im.src = src;
+      });
+    };
+    var main = $('mainChart'), sub = $('subChart');
+    var list = (sub && !$('subCard').hidden) ? [main, sub] : [main];
+    return Promise.all(list.map(function (c) { return load(Charts.snapshot(c)); })).then(function (imgs) {
+      var W = 1440, H = 900, pad = 48, top = 118;
+      var cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      var ctx = cv.getContext('2d');
+      ctx.fillStyle = '#0d1117';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#e6edf3';
+      ctx.font = '600 28px "Segoe UI", "Microsoft YaHei", sans-serif';
+      ctx.fillText($('expTitle').textContent, pad, 56);
+      var g = (state.data && state.data.guide) || {};
+      var stepNo = '0' + (state.step + 1);
+      var sub1 = '第 ' + stepNo.slice(-2) + ' 步 · ' + (g.steps && g.steps[state.step] ? g.steps[state.step].title : '') ;
+      ctx.fillStyle = '#8b98a8';
+      ctx.font = '18px "Segoe UI", "Microsoft YaHei", sans-serif';
+      ctx.fillText(sub1, pad, 88);
+      var pstr = Object.keys(state.vals || {}).map(function (k) { return k + '=' + state.vals[k]; }).join('&');
+      ctx.fillText(pstr, pad, 110);
+      var areaW = W - pad * 2, areaH = H - top - pad;
+      var widths = imgs.map(function (i) { return areaW; });
+      var heights = imgs.map(function (i, n) { return i.height * (widths[n] / i.width); });
+      var gap = 14;
+      var sumH = heights.reduce(function (a, b) { return a + b; }, 0) + gap * (imgs.length - 1);
+      var k = sumH > areaH ? areaH / sumH : 1;
+      var y = top;
+      imgs.forEach(function (im, n) {
+        var w = widths[n] * k, h = heights[n] * k;
+        ctx.drawImage(im, pad, y, w, h);
+        y += h + gap * k;
+      });
+      return cv;
+    });
+  }
+
+  function setShotTag(text, mode) {
+    var t = $('shotTag');
+    if (!t) return;
+    if (!text) { t.hidden = true; t.textContent = ''; t.className = 'engine-tag shot-tag'; return; }
+    t.hidden = false;
+    t.textContent = text;
+    t.className = 'engine-tag shot-tag' + (mode ? ' ' + mode : '');
+  }
+
+  function uploadShot() {
+    var w = who();
+    if (!w) { showWho(false); return; }
+    if (!state.data) { toast('还没算完，稍等一下'); return; }
+    setShotTag('截图合成中…', 'wait');
+    shotCanvas().then(function (cv) {
+      return new Promise(function (res) {
+        cv.toBlob(function (b) { res(b); }, 'image/png');
+      });
+    }).then(function (blob) {
+      var q = 'class=' + encodeURIComponent(w.cls) + '&exp=' + encodeURIComponent(state.key) +
+        '&sid=' + encodeURIComponent(w.sid) + '&step=' + (state.step + 1);
+      return fetch('/shot?' + q, {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/png' },
+        body: blob
+      }).then(function (r) { return r.json(); });
+    }).then(function (j) {
+      if (j && j.ok) {
+        setShotTag('截图已上报（第 ' + j.step + ' 步）', 'ok');
+        toast('截图已上报：第 ' + j.step + ' 步 · ' + Math.round(j.bytes / 1024) + ' KB');
+      } else {
+        setShotTag('上报失败：' + ((j && j.error) || '未知原因'), 'bad');
+      }
+    }).catch(function () {
+      setShotTag('上报失败：服务未连接', 'bad');
+    });
+  }
+
+  /* ---------------- 随堂测验（M2-1）：/quiz 取题 → 内核判分 ---------------- */
+
+  var quizState = { exp: '', items: [], done: {} };
+
+  function quizKey(exp) {
+    var w = who();
+    return 'sigsyslab.quiz.' + (w ? w.cls + '.' + w.sid : 'local') + '.' + exp;
+  }
+
+  function loadQuizProgress(exp) {
+    var raw = null;
+    try { raw = localStorage.getItem(quizKey(exp)); } catch (e) { raw = null; }
+    try { quizState.done = raw ? JSON.parse(raw) : {}; } catch (e) { quizState.done = {}; }
+    paintQuizBadge();
+  }
+
+  function saveQuizProgress() {
+    try { localStorage.setItem(quizKey(quizState.exp), JSON.stringify(quizState.done)); } catch (e) { /* 隐私模式 */ }
+    paintQuizBadge();
+  }
+
+  function paintQuizBadge() {
+    var n = 0;
+    for (var k in quizState.done) {
+      if (Object.prototype.hasOwnProperty.call(quizState.done, k) && quizState.done[k]) n += 1;
+    }
+    if ($('quizBadge')) $('quizBadge').textContent = n;
+    if ($('quizTotal')) $('quizTotal').textContent = quizState.items.length || 3;
+  }
+
+  function openQuiz() {
+    if (!who()) { showWho(false); return; }
+    $('quizModal').hidden = false;
+    loadQuizProgress(state.key);
+    fetch('/quiz?exp=' + encodeURIComponent(state.key), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        quizState.exp = state.key;
+        quizState.items = (j && j.items) || [];
+        paintQuizBadge();
+        paintQuiz();
+      })
+      .catch(function () {
+        $('quizList').innerHTML = '<p class="body-text">读不到题库：请确认服务在运行（/quiz 由仓颉内核提供）。</p>';
+      });
+  }
+
+  function paintQuiz() {
+    var list = quizState.items;
+    if (!list.length) { $('quizList').innerHTML = '<p class="body-text">本实验暂无题库。</p>'; return; }
+    $('quizList').innerHTML = list.map(function (q) {
+      var body = '';
+      if (q.kind === 'number') {
+        body = '<div class="q-num"><input type="text" inputmode="decimal" id="qIn' + q.id + '" placeholder="填入数值" autocomplete="off">' +
+          '<button class="btn primary sm" data-qid="' + q.id + '" data-kind="number">提交</button></div>';
+      } else {
+        var type = q.kind === 'multi' ? 'checkbox' : 'radio';
+        body = '<div class="q-opts">' + q.opts.map(function (o, i) {
+          return '<label class="q-opt"><input type="' + type + '" name="q' + q.id + '" value="' + i + '"><span>' +
+            '<b>' + String.fromCharCode(65 + i) + '</b>' + esc(o) + '</span></label>';
+        }).join('') + '</div>' +
+          '<div class="q-num"><button class="btn primary sm" data-qid="' + q.id + '" data-kind="' + q.kind + '">提交</button></div>';
+      }
+      return '<article class="q-card" id="qCard' + q.id + '">' +
+        '<div class="q-head"><span class="q-no">Q' + q.id + '</span>' +
+        '<span class="q-kind">' + (q.kind === 'single' ? '单选' : (q.kind === 'multi' ? '多选' : '数值填空')) + '</span>' +
+        '<span class="q-mark" id="qMark' + q.id + '"></span></div>' +
+        '<p class="q-stem">' + esc(q.stem) + '</p>' + body +
+        '<p class="q-why" id="qWhy' + q.id + '" hidden></p>' +
+        '</article>';
+    }).join('');
+    $('quizList').querySelectorAll('button[data-qid]').forEach(function (b) {
+      b.onclick = function () { submitQuizItem(parseInt(b.getAttribute('data-qid'), 10), b.getAttribute('data-kind')); };
+    });
+    for (var k in quizState.done) {
+      if (Object.prototype.hasOwnProperty.call(quizState.done, k) && quizState.done[k]) markQuiz(parseInt(k, 10), true, '');
+    }
+  }
+
+  function markQuiz(qid, ok, why) {
+    var m = $('qMark' + qid);
+    if (m) {
+      m.textContent = ok ? '已答对' : '答错，可再试';
+      m.className = 'q-mark ' + (ok ? 'ok' : 'bad');
+    }
+    if (why) {
+      var w = $('qWhy' + qid);
+      if (w) { w.hidden = false; w.textContent = '解析：' + why; }
+    }
+  }
+
+  function submitQuizItem(qid, kind) {
+    var w = who();
+    if (!w) { showWho(false); return; }
+    var q = null;
+    quizState.items.forEach(function (it) { if (it.id === qid) q = it; });
+    if (!q) return;
+    var p = { sid: w.sid, name: w.name, 'class': w.cls, exp: state.key, qid: qid };
+    if (kind === 'number') {
+      var box = $('qIn' + qid);
+      var v = box ? parseFloat(box.value) : NaN;
+      if (!isFinite(v)) { toast('先填一个数值'); return; }
+      p.value = v;
+    } else {
+      var picked = [];
+      $('quizList').querySelectorAll('input[name="q' + qid + '"]:checked').forEach(function (el) {
+        picked.push(parseInt(el.value, 10));
+      });
+      if (!picked.length) { toast('先选择答案'); return; }
+      p.answer = picked;
+    }
+    fetch('/quiz', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify(p)
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) { toast('提交失败：' + ((j && j.error) || '未知原因')); return; }
+      quizState.done[qid] = j.score > 0 ? 1 : (quizState.done[qid] || 0);
+      saveQuizProgress();
+      markQuiz(qid, j.correct, j.explain);
+      toast(j.correct ? 'Q' + qid + ' 答对 +1' : 'Q' + qid + ' 未答对，看看解析再试');
+    }).catch(function () { toast('提交失败：服务未连接'); });
+  }
+
+  function bindQuiz() {
+    if (!$('btnQuiz')) return;
+    $('btnQuiz').onclick = openQuiz;
+    if ($('btnCloseQuiz')) $('btnCloseQuiz').onclick = function () { $('quizModal').hidden = true; };
+    if ($('btnQuizClose2')) $('btnQuizClose2').onclick = function () { $('quizModal').hidden = true; };
+    if ($('btnQuizAgain')) $('btnQuizAgain').onclick = function () {
+      quizState.done = {};
+      saveQuizProgress();
+      paintQuiz();
+    };
+  }
+
+  function exportJson() {    if (!state.data) { toast('还没有可导出的结果'); return; }
     var g = state.data.guide || {};
     var p = expProgress(state.key);
     var w = who();
@@ -1439,15 +1660,30 @@
       return;
     }
     $('teachCount').textContent = rows.length + ' 人 · 跳过 ' + total + ' 步';
+    var t = state.teacher;
+    var tq = 'class=' + encodeURIComponent(t.cls || '') + '&exp=' + encodeURIComponent(t.exp || '') +
+      '&token=' + encodeURIComponent(t.token || '');
     $('teachRows').innerHTML = rows.map(function (r) {
       var pass = (r.steps || []).length;
       var rate = total > 0 ? pass / total : 0;
       var cls = rate >= 1 ? 'ok' : (rate > 0 ? 'warn' : 'bad');
+      var sc = r.score || {};
+      var quiz = (r.quizTotal || d.quizTotal || 0);
+      var shotNeed = total;
+      var rep = r.report || '—';
+      var repCls = rep.indexOf('齐全') === 0 ? 'ok' : (rep.indexOf('缺') === 0 ? 'warn' : '');
+      var repHref = '/report?' + tq + '&sid=' + encodeURIComponent(r.sid) +
+        '&name=' + encodeURIComponent(r.name || '');
       return '<tr>' +
         '<td class="sid">' + esc(r.sid) + '</td>' +
         '<td class="name">' + esc(r.name || '—') + '</td>' +
         '<td class="num">' + pass + ' / ' + total + '</td>' +
         '<td class="num ' + cls + '">' + (total > 0 ? Math.round(rate * 100) + '%' : '—') + '</td>' +
+        '<td class="num">' + (r.quizScore || 0).toFixed(1) + ' / ' + quiz + '</td>' +
+        '<td class="num">' + (r.shots || 0) + ' / ' + shotNeed + '</td>' +
+        '<td class="' + repCls + '">' + esc(rep) + '</td>' +
+        '<td class="num"><b>' + (typeof sc.total === 'number' ? sc.total.toFixed(1) : '—') + '</b></td>' +
+        '<td><a class="rep-link" href="' + repHref + '" target="_blank" rel="noopener">下载报告</a></td>' +
         '<td class="num">' + (r.submits || 0) + '</td>' +
         '<td class="num' + (r.fail ? ' bad' : '') + '">' + (r.fail || 0) + '</td>' +
         '<td>' + esc(fmtWhen(r.last)) + '</td>' +
@@ -1469,6 +1705,8 @@
   function setTeachCsv(on) {
     var b = $('btnTeachCsv');
     if (b) b.disabled = !on;
+    var z = $('btnTeachZip');
+    if (z) z.disabled = !on;
   }
 
   function loadBoard() {
@@ -1556,6 +1794,31 @@
     };
     $('btnTeachLoad').onclick = loadBoard;
     $('btnTeachCsv').onclick = exportCsv;
+    if ($('btnTeachZip')) $('btnTeachZip').onclick = exportArchive;
+  }
+
+  /* 归档导出（M2-4）：全班一个 zip，每人 报告.docx + 结果.json + 截图/ */
+  function exportArchive() {
+    var t = state.teacher;
+    if (!t.token) { toast('先输入教师口令'); return; }
+    if (!t.cls || !t.exp) { toast('先选班级与实验'); return; }
+    var q = 'class=' + encodeURIComponent(t.cls) + '&exp=' + encodeURIComponent(t.exp) +
+      '&token=' + encodeURIComponent(t.token);
+    toast('正在打包全班归档…');
+    fetch('/archive.zip?' + q, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.blob();
+    }).then(function (b) {
+      var url = URL.createObjectURL(b);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'SigSysLab-' + t.cls + '-' + t.exp + '.zip';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      toast('归档已导出：' + Math.round(b.size / 1048576 * 10) / 10 + ' MB');
+    }).catch(function () { toast('归档导出失败：服务未连接或口令不正确'); });
   }
 
   /* ---------------- 初始化 ---------------- */
@@ -1598,6 +1861,7 @@
     $('kpiMinutes').textContent = LABS.reduce(function (a, l) { return a + (l.minutes || 0); }, 0);
     bind();
     bindTeacher();
+    bindQuiz();
     setView(view);
 
     if (view !== 'teacher' && !who()) {

@@ -130,21 +130,8 @@ public func gPit(g: Guide, s: String): Unit {
     g.pitfalls.add(s)
 }
 
-// 检查点判据：区间判据（M1-4）。metric 必须与内核 metrics 里的指标名完全一致。
-public func gJudge(g: Guide, step: Int64, metric: String, lo: Float64, hi: Float64): Unit {
-    g.judges.add(JudgeDef(step, metric, lo, hi, true, true))
-}
-
-// 单边判据：只要求不小于 lo（例如「虚轴在 ROC 内 = 1」）
-public func gJudgeAtLeast(g: Guide, step: Int64, metric: String, lo: Float64): Unit {
-    g.judges.add(JudgeDef(step, metric, lo, 0.0, true, false))
-}
-
-// 单边判据：只要求不大于 hi（例如「交换律误差 ≈ 0」）
-public func gJudgeAtMost(g: Guide, step: Int64, metric: String, hi: Float64): Unit {
-    g.judges.add(JudgeDef(step, metric, 0.0, hi, false, true))
-}
-
+// 检查点判据（M1-4 / M2-2）：阈值不再写在代码里，统一来自 rubric.json，
+// 由 attachJudges() 在取指导书时挂上（见 app_rubric.cj）。
 public func judgeOfGuide(g: Guide, step: Int64): ?JudgeDef {
     for (j in g.judges) {
         if (j.step == step) { return Some(j) }
@@ -213,8 +200,6 @@ public func guideSignal(): Guide {
          ["展宽一倍", "压缩一半", "完全不变"], 1,
          "时间轴压缩 2 倍：原来 1 s 的变化被压进 0.5 s，对应频率升高一倍。")
     // M1-4 检查点：正弦波的 RMS 必须落在 A/√2 附近（A 可被种子微调 ±3%）
-    gJudge(g, 1, "均方根 RMS", 0.62, 0.80)
-    gJudge(g, 2, "均方根 RMS", 0.90, 1.08)
     return g
 }
 
@@ -271,8 +256,6 @@ public func guideConvolution(): Guide {
          ["任何长度都一致", "补零到 N ≥ nx+nh−1 后一致", "只在频域一致，时域永远不同"], 1,
          "点数足够（≥ nx+nh−1）时圆周卷积才不会发生时域回卷，与线性卷积相同。")
     // M1-4 检查点：线性卷积长度必须等于 nx+nh-1，交换律误差必须为 0
-    gJudge(g, 1, "卷积输出长度", 110.5, 111.5)
-    gJudgeAtMost(g, 2, "交换律误差 conv(x,h)-conv(h,x)", 0.000001)
     return g
 }
 
@@ -335,8 +318,6 @@ public func guideFourier(): Guide {
          ["能量泄漏到邻近谱线", "幅度精确减半", "相位翻转 180°"], 0,
          "频率不在谱线中心时能量向邻近谱线扩散，这就是频谱泄漏，需要加窗抑制。")
     // M1-4 检查点：主谱峰必须落在 5 Hz 附近；Parseval 能量差必须为 0 量级
-    gJudge(g, 1, "主频估计 (Hz)", 4.5, 5.5)
-    gJudgeAtMost(g, 6, "Parseval 能量差", 0.000001)
     return g
 }
 
@@ -393,8 +374,6 @@ public func guideGibbs(): Guide {
          ["趋近于 0", "稳定在约跳变幅度的 9%", "随 K 线性增大"], 1,
          "吉布斯超调是截断固有的：K 增大只让振荡区域变窄，峰值固定约 0.08949 倍跳变幅度。")
     // M1-4 检查点：吉布斯超调必须停在约 9%（0.18），K 被种子挪 1 档仍应落区间内
-    gJudge(g, 2, "最大超调量", 0.14, 0.24)
-    gJudge(g, 3, "最大超调量", 0.14, 0.24)
     return g
 }
 
@@ -458,7 +437,6 @@ public func guideFilter(): Guide {
          ["谐振峰更尖、衰减更慢", "曲线更平坦", "立即发散不稳定"], 0,
          "r→1 时极点贴近单位圆，谐振峰变高变尖；r>1 才发散，r=1 处于临界。")
     // M1-4 检查点：截止频率处增益应接近 -6 dB 点（约 0.5）
-    gJudge(g, 3, "截止频率处增益", 0.30, 0.70)
     return g
 }
 
@@ -520,7 +498,6 @@ public func guideSampling(): Guide {
          ["3 dB", "6 dB", "12 dB"], 1,
          "SQNR ≈ 6.02·bits + 1.76 dB，每多 1 bit 约提高 6 dB。")
     // M1-4 检查点：欠采样后表观频率应为 |15-24| = 9 Hz
-    gJudge(g, 2, "混叠表观频率 (Hz)", 7.5, 10.5)
     return g
 }
 
@@ -577,7 +554,6 @@ public func guideModulation(): Guide {
          ["40 Hz", "88 Hz", "256 Hz"], 1,
          "最高频率成分是 fc+fm=44 Hz，按奈奎斯特定理 fs > 88 Hz；只看 fc 是不够的。")
     // M1-4 检查点：占用带宽必须为 2·fm
-    gJudge(g, 1, "占用带宽 2fm (Hz)", 7.0, 8.6)
     return g
 }
 
@@ -646,8 +622,6 @@ public func guideTransform(): Guide {
          ["单位圆内", "单位圆外", "单位圆上"], 0,
          "Re(s)<0 对应 |z|<1；这正是「s 稳定 ⇔ z 稳定」的几何解释。")
     // M1-4 检查点：单边指数在 z 平面的单位圆必须在 ROC 内；双边指数有两个极点
-    gJudge(g, 3, "单位圆在 ROC 内 (1=是)", 1.0, 1.0)
-    gJudge(g, 4, "极点个数", 1.5, 2.5)
     return g
 }
 
@@ -724,14 +698,20 @@ public func guideState(): Guide {
          ["A−BK 的特征值（极点）", "输入矩阵 B", "初始状态 x(0)"], 0,
          "反馈把 A 换成 A−BK，通过选 K 可把闭环极点配置到指定位置。")
     // M1-4 检查点：a1=2 时阻尼类型编码为 2（欠阻尼）；k0=0 时能观矩阵 det 非零
-    gJudge(g, 2, "阻尼类型编码 (0过/1临/2欠/3不稳)", 1.5, 2.5)
-    gJudgeAtMost(g, 8, "能观矩阵 det [C;CA]", 0.000001)
     return g
 }
 
 // ---------- 查询与序列化 ----------
 
 public func guideOf(exp: String): ?Guide {
+    match (guideRaw(exp)) {
+        case Some(g) => return Some(attachJudges(g, loadRubric()))
+        case None => return None
+    }
+}
+
+// 未挂判据的原始指导书（给出题、自检等内部使用）
+public func guideRaw(exp: String): ?Guide {
     if (exp == "signal") { return Some(guideSignal()) }
     if (exp == "convolution") { return Some(guideConvolution()) }
     if (exp == "fourier") { return Some(guideFourier()) }

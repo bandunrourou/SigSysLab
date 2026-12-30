@@ -1,4 +1,4 @@
-# 用 CDP 在页面里执行 JS 并打印结果：cdp_probe.ps1 -Url <url> -Js "<expression>" [-Width 1440] [-Height 900]
+﻿# 用 CDP 在页面里执行 JS 并打印结果：cdp_probe.ps1 -Url <url> -Js "<expression>" [-Width 1440] [-Height 900]
 param(
   [Parameter(Mandatory=$true)][string]$Url,
   [Parameter(Mandatory=$true)][string]$Js,
@@ -8,9 +8,15 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $edge = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-$port = 9224
+$port = 0
+for ($i = 0; $i -lt 30; $i++) {
+  $cand = 9230 + (Get-Random -Maximum 60)
+  if (-not (Get-NetTCPConnection -LocalPort $cand -State Listen -ErrorAction SilentlyContinue)) { $port = $cand; break }
+}
+if ($port -eq 0) { Write-Output 'NO-FREE-CDP-PORT'; exit 1 }
+$prof = Join-Path $env:TEMP ('sigcdp-' + [guid]::NewGuid().ToString('N'))
 $proc = Start-Process $edge -ArgumentList @(
-  "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
+  "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--user-data-dir=$prof",
   "--remote-debugging-port=$port", "--window-size=$Width,$Height", $Url
 ) -PassThru
 Start-Sleep -Seconds 4
@@ -38,6 +44,8 @@ function Invoke-Cdp([string]$method, $params) {
   }
 }
 
+Invoke-Cdp "Page.navigate" @{ url = $Url } | Out-Null
+Start-Sleep -Milliseconds 900
 Invoke-Cdp "Emulation.setDeviceMetricsOverride" @{ width = $Width; height = $Height; deviceScaleFactor = 1; mobile = $false } | Out-Null
 Start-Sleep -Milliseconds $WaitMs
 
@@ -47,3 +55,4 @@ else { Write-Output ($res.result.result.value | ConvertTo-Json -Depth 8) }
 
 $ws.Dispose()
 $proc | Stop-Process -Force
+try { Remove-Item $prof -Recurse -Force -ErrorAction SilentlyContinue } catch { }

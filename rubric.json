@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "note": "SigSysLab 评分与判据的唯一事实源。改这里即改全平台：内核判据、思考题得分、教师看板与 CSV、个人报告都读这一份。前端不得内联任何权重或容差。",
+  "weights": {
+    "steps": 40,
+    "metrics": 30,
+    "quiz": 20,
+    "report": 10
+  },
+  "quizTotal": 3,
+  "judges": [
+    { "exp": "signal", "step": 1, "metric": "均方根 RMS", "min": 0.62, "max": 0.80 },
+    { "exp": "signal", "step": 2, "metric": "均方根 RMS", "min": 0.90, "max": 1.08 },
+    { "exp": "convolution", "step": 1, "metric": "卷积输出长度", "min": 110.5, "max": 111.5 },
+    { "exp": "convolution", "step": 2, "metric": "交换律误差 conv(x,h)-conv(h,x)", "max": 0.000001 },
+    { "exp": "fourier", "step": 1, "metric": "主频估计 (Hz)", "min": 4.5, "max": 5.5 },
+    { "exp": "fourier", "step": 6, "metric": "Parseval 能量差", "max": 0.000001 },
+    { "exp": "gibbs", "step": 2, "metric": "最大超调量", "min": 0.14, "max": 0.24 },
+    { "exp": "gibbs", "step": 3, "metric": "最大超调量", "min": 0.14, "max": 0.24 },
+    { "exp": "filter", "step": 3, "metric": "截止频率处增益", "min": 0.30, "max": 0.70 },
+    { "exp": "sampling", "step": 2, "metric": "混叠表观频率 (Hz)", "min": 7.5, "max": 10.5 },
+    { "exp": "modulation", "step": 1, "metric": "占用带宽 2fm (Hz)", "min": 7.0, "max": 8.6 },
+    { "exp": "transform", "step": 3, "metric": "单位圆在 ROC 内 (1=是)", "min": 1.0, "max": 1.0 },
+    { "exp": "transform", "step": 4, "metric": "极点个数", "min": 1.5, "max": 2.5 },
+    { "exp": "state", "step": 2, "metric": "阻尼类型编码 (0过/1临/2欠/3不稳)", "min": 1.5, "max": 2.5 },
+    { "exp": "state", "step": 8, "metric": "能观矩阵 det [C;CA]", "max": 0.000001 }
+  ]
+}

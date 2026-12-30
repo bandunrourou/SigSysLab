@@ -86,10 +86,19 @@ M1 完成判据：一节课 40 人，全部能提交、教师能在大屏看到�
 
 | ID | 工作项 | 验收标准 | 影响文件 |
 | --- | --- | --- | --- |
-| M2-1 | 可判分题库 | 思考题支持「单选 / 多选 / 数值填空」，答案与容差在内核侧，前端只交答案；答错可看解析 | `src/app_guides.cj`、`web/app.js` |
-| M2-2 | 单一事实源评分 | 四项权重（步骤完成度 / 指标达标度 / 思考题正确率 / 报告完整度）写在一个 `rubric.json`；前端、教师端、CSV 读同一份 | 新增 `rubric.json` |
-| M2-3 | 报告自动生成 | 用学生 JSON 填进现有 docx 模板的「参数预设 / 实测指标 / 截图」三处，一键出个人报告；图注与篇幅不变形 | `scripts/`、`reports/*.docx` 模板 |
-| M2-4 | 归档导出 | 全班 zip：每人 `{报告.docx, 结果.json, 截图.png}`；CSV 列定义见 §7 | `scripts/`、`src/app_records.cj` |
+| ✅ M2-1 | 可判分题库（v0.2.0 已实现）| 思考题支持「单选 / 多选 / 数值填空」，答案与容差在内核侧，前端只交答案；答错可看解析 | `src/app_quiz.cj`、`src/app_guides.cj`、`web/app.js` |
+| ✅ M2-2 | 单一事实源评分（v0.2.0 已实现）| 四项权重（步骤完成度 / 指标达标度 / 思考题正确率 / 报告完整度）写在一个 `rubric.json`；前端、教师端、CSV 读同一份 | 新增 `rubric.json`、`src/app_score.cj`、`src/rubric_asset.cj` |
+| ✅ M2-3 | 报告自动生成（v0.2.0 已实现）| 用学生 JSON 填进现有 docx 模板的「参数预设 / 实测指标 / 截图」三处，一键出个人报告；图注与篇幅不变形 | `tools/prepare_templates.py`、`reports/*.docx` 模板、`src/app_report.cj` |
+| ✅ M2-4 | 归档导出（v0.2.0 已实现）| 全班 zip：每人 `{报告.docx, 结果.json, 截图.png}`；CSV 列定义见 §7 | `src/app_zip.cj`、`src/app_report.cj`、`src/app_shot.cj` |
+
+**M2 验收基线（v0.2.0 实测，回归时按此对齐）**
+
+- 题库：`GET /quiz?exp=` 只下发题干/选项/题型，**不下发答案与容差**；`POST /quiz` 收 `qid` + 答案判分，单选/多选全对才给 1 分、数值填空按容差，答错返回解析。9 个实验合计 28 题（实验六 4 题，其余 3 题）；前端进度存 `localStorage['sigsyslab.quiz.<班级>.<学号>.<实验>']`，同题重答取最高分，不刷分；判分记录以 `verdict:"quiz"` 追加进 jsonl（带 `qid`、`score`）。
+- 评分：`rubric.json`（仓库根，1.8 KB）是唯一事实源，`weights{steps:40,metrics:30,quiz:20,report:10}`、`quizTotal:3`、15 条判据；`GET /rubric` 原样回传口径；`scoreOf()` 输出 `ScoreBreak{pSteps,pMetrics,pQuiz,pReport,total}`，前端总览页 KPI、教师看板、CSV、个人报告共用；报告维度口径 = 已采集截图数 ÷ 步骤数；四维缺项按 0 计并整体按 100 归一（`weights` 之和 ≠ 100 时内核按比例归一）。
+- 报告：`GET /report?token=&class=&exp=&sid=&name=` 生成 `.docx`（同时落盘 `data/<班级>/<实验>/<学号>/报告.docx`）。替换范围严格限定为五类占位：身份（`{{NAME}}/{{SID}}/{{CLASS}}/{{DATE}}/{{TEACHER}}`）、每步 `{{P<i>}}`（参数预设）/`{{M<i>}}`（实测指标）/`{{E<i>}}`（现象解释）、第五章汇总表同名行、`{{NOTE}}`（自动生成声明）与 `{{ANS}}`（学生版清空第六章答案）。**第三/五/八章的示例文风段落保留**，由 `{{NOTE}}` 声明请学生按本人实测改写。
+- 截图：`POST /shot?class=&exp=&sid=&step=` 收原始 PNG 字节（≤ 4 MB，校验 `89 50 4E 47` 签名），落 `data/<班级>/<实验>/<学号>/shot-<步>.png`，先写 tmp 再 rename；前端由 `shotCanvas()` 合成为 1440×900（标题 + 步骤 + 参数串 + 两图等比 contain，不拉伸）。
+- 归档：`GET /archive.zip?token=` 一次打包全班，结构 `每人目录/{报告.docx, 结果.json, 截图/shot-N.png}` + 根 `成绩.csv`（13 列、UTF-8 BOM）+ `归档说明.txt`；ZIP 为 store（不压缩）实现，CRC32 按标准向量自检，时间戳固定 1980-01-01 使输出可复现。
+- 自检：`main.exe selftest` 35/35（新增 #29–#33：rubric 判据/权重归一、题库三题型判分且答案不下发、四维评分满分 100 与缺项 0、ZIP CRC 标准向量与 PK 头尾、9 份模板与 docx 身份/参数替换）。
 
 ### M3 规模化与可持续（P2）
 
@@ -230,6 +239,8 @@ data/
 - 四维权重默认：步骤完成度 40%、指标达标度 30%、思考题 20%、报告完整度 10%（合计 100%；若删减某一维，其余按比例归一化，不得留下「不满 100%」的空档）。
 - 指标达标度用「容差判据」表达：`{ "metric": "最大超调量", "min": 0.15, "max": 0.20 }`，容差写在 rubic 中，不写在前端。
 - CSV 列（固定顺序）：`班级, 学号, 姓名, 实验, 种子, 步骤完成, 达标步骤, 思考题得分, 报告状态, 总分, 首次提交, 末次提交, 用时(分钟)`。
+- 落地口径（v0.2.0）：每维先算百分比再按权重加权，`total = Σ(wᵢ·pᵢ)/100`；步骤完成度 = 达标步数 ÷ 步骤总数，指标达标度 = 有判据步骤的达标数 ÷ 有判据步骤数，思考题 = 答对题数 ÷ 题数（每题 1 分），报告完整度 = 已采集截图数 ÷ 步骤数。缺项按 0 计；`weights` 之和 ≠ 100 时内核先按比例归一（`normalizeWeights`），绝不留下「不满 100%」的空档。
+- 判据容差与题库答案一律放在 `rubric.json` / `app_quiz.cj`，前端只展示 `guide.steps[i].judge` 的文本、只上传答案；教师口令缺失时 `/rubric` 可读（口径公开），`/board`、`/export.csv`、`/report`、`/archive.zip` 仍需口令。
 
 ---
 
@@ -240,6 +251,13 @@ data/
 - 截图口径：1440×900，PNG；显示尺寸 5.83 in × 3.64 in（`5334000×3333750` EMU），比例 16:10，不得拉伸。
 - 校验：生成后必须通过 `scripts/verify_repo.py`（内嵌图数量、docx 完整性）；抽样用 Word 导出 PDF 目测排版。
 - 学生个人报告不得包含教师版答案与评分细则。
+- 落地实现（v0.2.0，踩坑后固定，不要换另一种做法）：
+  - **构建期**：`python tools/prepare_templates.py`（Python 仅开发期，见 §15.2）把 9 份 `reports/*.docx` token 化并打包成 `.sigpkg` 自定义容器（放 `build/templates/`，随交付包进 `templates/`）；**运行期**由纯仓颉做 token 替换 + store（不压缩）ZIP 组装（仓颉标准库无 zip/zlib，见 `src/app_zip.cj`）。
+  - **容器格式**（纯 ASCII 头 + 二进制体，偏移为**文件绝对偏移**，改这里必须同步自检）：`SIGPKG1\n` / `F <部件数>\n` / `P <部件名> <偏移10位补零> <长度10位补零>\n` × F / `M <槽位数>\n` / `S <序号> <media 名>\n` × M / `END\n` + blob。
+  - **token 规则**：每步四段按出现顺序编号——`参数预设：` → `{{P<i>}}`、`实测指标：` → `{{M<i>}}`、`现象解释：` → `{{E<i>}}`；第五章汇总表（表头含「参数预设」「实测指标（逐项）」）第 i 行填 `{{P<i>}}/{{M<i>}}`；身份 `姓名/学号/班级/实验日期/指导教师` 与表内 `【待填：…】` → `{{NAME}}/{{SID}}/{{CLASS}}/{{DATE}}/{{TEACHER}}`；`本报告为实验报告撰写示例…` 段 → `{{NOTE}}`；第六章「题 N：」后的答案段 → `{{ANS}}`（学生版清空）。
+  - **槽位映射**：槽 1 固定为平台总览页图 `assets/report-overview.png`；槽 2..N 为第 1..N-1 步学生截图，缺失用 `assets/report-placeholder.png` 兜底——**图片数量恒等于模板原值**，一张不增一张不减。
+  - **token 值**：`P<i>` 取该生该步最近一次提交的 params（无则回落 guide 的 preset）；`M<i>` 由内核按同一参数重算 metrics 拼成 `k = v`；`E<i>` = 「以本次提交的参数运行内核：「…」。」+ 命中判据时追加「内核判据「…」核验为达标/未达标（msg）」；`DATE` 取当天、`TEACHER` 取 `SIGSYSLAB_TEACHER`（缺省「任课教师」）；所有值做 XML 转义。
+  - **守恒校验**：每份模板必须满足 `P 数 == M 数 == E 数 == 汇总表行数`，媒体数 == 步数 + 1（9 份合计 54 步、63 张图，逐份 7/6/7/6/7/7/6/8/9）；`verify_repo.py` 的媒体数下限按此写死，动模板必须同步改这两处。
 
 ---
 
@@ -273,7 +291,7 @@ data/
 | --- | --- | --- |
 | 1 | `.\tools\build_assets.ps1` | 输出 `web_assets.cj 已生成：N 个资源` |
 | 2 | `cjpm build` | `cjpm build success`，0 warning |
-| 3 | `main.exe selftest` | `30 通过, 0 失败`（新增断言后数量同步增长） |
+| 3 | `main.exe selftest` | `35 通过, 0 失败`（新增断言后数量同步增长；总览页 KPI 与之一致） |
 | 4 | `python scripts/verify_repo.py` | 全部 `[ OK ]`，末行「全部校验通过」（含「总览页自检项数 = `selftest` 实际通过项数」） |
 | 5 | `.\tools\cdp_smoke.ps1` | 三视图切换无控制台报错 |
 | 6 | `.\tools\cdp_probe.ps1` | 1280×720 / 1920×1080 / 2560×1440 溢出量 = 0 |
@@ -285,6 +303,8 @@ data/
 - 每次发布：commit → 双远端 push（`origin` = GitHub、`gitcode` = GitCode）→ `tag v0.0.x` → GitHub 发 **pre-release**（附 zip）→ GitCode 发 release 正文（该平台不支持 prerelease 与二进制附件）。
 - commit message 用中文、首行 `scope: 摘要`（如 `reports:` / `web:` / `core:` / `release:`）。
 - 发布包与 `SHA-256` 必须写进 release 正文。
+- 交付包结构（v0.2.0 起）：`SigSysLab.exe` + `libcangjie-runtime.dll` + `libboundscheck.dll` + `启动.bat` + `使用说明.txt` + `LICENSE` + `templates/*.sigpkg`（9 份，约 2.2 MB）。`templates/` 必须与 exe 同目录随包分发，缺了 `/report` 直接 404；如果改过 `reports/*.docx`，必须先重跑 `python tools/prepare_templates.py` 再打包。
+- 包里 exe 只允许一份（`verify_repo.py` 会断言），`dist/` 下同时存在多版本目录会导致校验失败，发新版时删除旧目录。
 
 ### 11.3 编码与资源约定（踩过坑，必须遵守）
 
@@ -323,7 +343,8 @@ data/
 - 班级口令的强度与是否需要按实验轮换（当前实现：单一口令，缺省 `teacher`，可用 `SIGSYSLAB_TOKEN` 覆盖，请求头 `X-SigSysLab-Token` 或 `?token=` 传递；按实验轮换只需在 `/board`、`/export.csv` 前加一层「实验级口令」校验）。
 - 教师看板是否需要「学生视角的历史记录回看」（当前看板只能汇总统计，不能点开某个学生看每步参数与截图）。
 - 课内必做/选做划分已按建议落地（见 §3 C2），如教学侧调整，只需改 `src/app_guides.cj` 里对应实验的 `gPlan` 与课内步数，前端无需改动。
-- 报告是否必须由平台生成（而非学生自己写），这决定 M2-3 的优先级。
+- 报告是否必须由平台生成（而非学生自己写），这决定 M2-3 的优先级。→ **已定（v0.2.0）**：平台生成个人报告骨架（身份、参数、指标、截图、判据核验结论），第三/五/八章的示例文风段落保留，由 `{{NOTE}}` 声明请学生按本人实测改写；完全交由学生撰写的版本不另做。
+- 学生报告是否落盘到 `data/`（当前 `GET /report` 会写 `data/<班级>/<实验>/<学号>/报告.docx`，教师下载即可拿到）→ 待教学侧确认是否需要「学生自己下载」入口（当前只有教师端按钮与直链）。
 - 机房实际环境：Windows 版本、屏幕分辨率、是否有局域网与投影。
 
 ---

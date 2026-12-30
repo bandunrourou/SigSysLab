@@ -20,8 +20,28 @@ public func check(name: String, ok: Bool, detail: Float64): Unit {
     }
 }
 
-public func maxErr(a: Array<Cx>, b: Array<Cx>): Float64 {
-    let n = minI(a.size, b.size)
+// 二进制里找子串（docx/zip 是二进制，不能整体当 UTF-8 解码）
+public func byteContains(hay: Array<UInt8>, needle: Array<UInt8>): Bool {
+    let n = Int64(needle.size)
+    if (n == 0) { return true }
+    var i: Int64 = 0
+    while (i + n <= Int64(hay.size)) {
+        var k: Int64 = 0
+        var ok = true
+        while (k < n) {
+            if (hay[i + k] != needle[k]) {
+                ok = false
+                break
+            }
+            k += 1
+        }
+        if (ok) { return true }
+        i += 1
+    }
+    return false
+}
+
+public func maxErr(a: Array<Cx>, b: Array<Cx>): Float64 {    let n = minI(a.size, b.size)
     var e = 0.0
     var i: Int64 = 0
     while (i < n) {
@@ -376,7 +396,7 @@ public func runSelfTest(): Int64 {
             e28 += 1.0
         }
         if (!csv.contains("班级,学号,姓名,实验,种子,步骤完成,达标步骤")) { e28 += 1.0 }
-        if (!csv.contains("信号测试,2023000001,李四,gibbs,2023000001,1,1/5")) { e28 += 1.0 }
+        if (!csv.contains("信号测试,2023000001,李四,gibbs,2023000001,1,1/2")) { e28 += 1.0 }
         // 非法班级名不得被拼进路径读到别处
         if (boardRows(tmpRoot, "../etc", "gibbs").size != 0) { e28 += 1.0 }
     } catch (e: Exception) {
@@ -387,6 +407,145 @@ public func runSelfTest(): Int64 {
         remove(tmpRoot, recursive: true)
     } catch (e: Exception) {}
     check("教师看板聚合与 CSV 导出（去重达标步 / 坏行跳过 / BOM / 列序）", e28 < 0.5, e28)
+
+    // 29. 单一事实源 rubric（M2-2）：权重合计 100、判据 15 条、归一化可兜底
+    var e29 = 0.0
+    let rb = loadRubric()
+    if (rb.judges.size != 15) { e29 += 1.0 }
+    if (abs(rb.wSteps + rb.wMetrics + rb.wQuiz + rb.wReport - 100.0) > 1e-6) { e29 += 1.0 }
+    if (rb.quizTotal < 3) { e29 += 1.0 }
+    let rbJson = rubricSummaryJson(rb)
+    if (!rbJson.contains("\"weights\"") || !rbJson.contains("\"judges\":15")) { e29 += 1.0 }
+    println("  评分权重：步骤 ${fmt3(rb.wSteps)} / 指标 ${fmt3(rb.wMetrics)} / 思考题 ${fmt3(rb.wQuiz)} / 报告 ${fmt3(rb.wReport)}，来源 ${rb.source}")
+    check("评分与判据单一事实源（rubric.json 15 条判据、权重合计 100）", e29 < 0.5, e29)
+
+    // 30. 可判分题库（M2-1）：三题型判分 / 答案不下发 / 题量守恒
+    var e30 = 0.0
+    var qTotal = 0
+    for (name in experimentNames()) {
+        let list = quizOf(name)
+        qTotal += Int64(list.size)
+        if (list.size < 3) { e30 += 1.0 }
+        for (q in list) {
+            // 单选：正确项判对、错误项判错
+            match (q.kind) {
+                case Single =>
+                    let okA = ArrayList<Int64>()
+                    var right: Int64 = 0
+                    for (a in q.ansIdx) { right = a }
+                    okA.add(right)
+                    if (!gradeItem(q, okA, 0.0, false)) { e30 += 1.0 }
+                    let badA = ArrayList<Int64>()
+                    badA.add(if (right == 0) { 1 } else { 0 })
+                    if (gradeItem(q, badA, 0.0, false)) { e30 += 1.0 }
+                case Multi =>
+                    let right = ArrayList<Int64>()
+                    for (a in q.ansIdx) { right.add(a) }
+                    if (!gradeItem(q, right, 0.0, false)) { e30 += 1.0 }
+                    let missing = ArrayList<Int64>()
+                    if (right.size > 1) {
+                        var k: Int64 = 0
+                        while (k + 1 < Int64(right.size)) {
+                            missing.add(right[k])
+                            k += 1
+                        }
+                        if (gradeItem(q, missing, 0.0, false)) { e30 += 1.0 }
+                    }
+                case Number =>
+                    if (!gradeItem(q, ArrayList<Int64>(), q.ansNum, true)) { e30 += 1.0 }
+                    if (gradeItem(q, ArrayList<Int64>(), q.ansNum + q.tol + 1.0, true)) { e30 += 1.0 }
+            }
+            if (q.stem.size == 0 || q.explain.size == 0) { e30 += 1.0 }
+        }
+        let pj = quizPublicJson(name)
+        if (pj.contains("\"ans\"") || pj.contains("\"explain\"")) { e30 += 1.0 }
+    }
+    if (qTotal != 28) { e30 += 1.0 }
+    println("  题库题量：${qTotal} 题（9 个实验）")
+    check("可判分题库三题型判分正确、答案与解析不下发（28 题）", e30 < 0.5, e30)
+
+    // 31. 四维评分（M2-2）：满分口径、缺项扣分、CSV 13 列
+    var e31 = 0.0
+    let allPass = ArrayList<Int64>()
+    for (name in experimentNames()) {
+        if (name != "gibbs") { continue }
+        let g = guideOf("gibbs")
+        match (g) {
+            case Some(gg) =>
+                var s: Int64 = 1
+                while (s <= Int64(gg.steps.size)) {
+                    allPass.add(s)
+                    s += 1
+                }
+            case None => e31 += 1.0
+        }
+    }
+    let full = scoreOf(rb, "gibbs", allPass, Float64(quizOf("gibbs").size), Int64(allPass.size))
+    if (abs(full.total - 100.0) > 1e-6) { e31 += 1.0 }
+    let zero = scoreOf(rb, "gibbs", ArrayList<Int64>(), 0.0, 0)
+    if (zero.total > 1e-6) { e31 += 1.0 }
+    // 只完成步骤、没有思考题与截图：总分 = 权重×(步骤 100% + 指标 100%) 的一半
+    let half = scoreOf(rb, "gibbs", allPass, 0.0, 0)
+    let expectHalf = (rb.wSteps * 100.0 + rb.wMetrics * 100.0) / 100.0
+    if (abs(half.total - expectHalf) > 0.05) { e31 += 1.0 }
+    println("  满分口径：${fmt1(full.total)} 分（步骤 ${fmt1(full.pSteps)}% / 指标 ${fmt1(full.pMetrics)}% / 思考题 ${fmt1(full.pQuiz)}% / 报告 ${fmt1(full.pReport)}%）")
+    check("四维加权总分只由 rubric.json 决定（满分 100、全缺 0）", e31 < 0.5, e31)
+
+    // 32. ZIP store 写入器（M2-3/4）：CRC32 标准向量 + 结构头尾
+    var e32 = 0.0
+    let crc = crc32Of("123456789".toArray())
+    if (UInt32(crc) != UInt32(0xCBF43926)) { e32 += 1.0 }
+    let zEntries = ArrayList<(String, Array<UInt8>)>()
+    zEntries.add(("a/说明.txt", "中文内容".toArray()))
+    zEntries.add(("a/b.bin", Array<UInt8>(1024, repeat: UInt8(7))))
+    let zbytes = buildStoreZip(zEntries)
+    if (Int64(zbytes.size) < 100) { e32 += 1.0 }
+    if (zbytes[0] != 80 || zbytes[1] != 75 || zbytes[2] != 3 || zbytes[3] != 4) { e32 += 1.0 }
+    let zt = String.fromUtf8(zbytes[Int64(zbytes.size) - 22..])
+    if (zt.toArray()[0] != 80 || zt.toArray()[1] != 75 || zt.toArray()[2] != 5 || zt.toArray()[3] != 6) { e32 += 1.0 }
+    check("ZIP store 写入器可用于 docx / 归档（CRC32 标准向量）", e32 < 0.5, e32)
+
+    // 33. 个人报告（M2-3）：9 个实验的模板都在、token 全替换、图片槽位不增不减
+    var e33 = 0.0
+    var tplCount = 0
+    for (name in experimentNames()) {
+        match (loadTemplate(name)) {
+            case Some(t) =>
+                tplCount += 1
+                if (t.parts.size < 5 || t.slots.size < 2) { e33 += 1.0 }
+            case None => e33 += 1.0
+        }
+    }
+    let repRoot = "selftest_report_tmp"
+    let repDir = repRoot + "/信号测试/gibbs"
+    try {
+        Directory.create(repDir, recursive: true)
+        let rec = "{\"sid\":\"2023000001\",\"name\":\"李四\",\"class\":\"信号测试\",\"exp\":\"gibbs\",\"seed\":2023000001,\"step\":2,\"params\":{\"wave\":\"square\",\"K\":7,\"duty\":0.5},\"metrics\":[],\"verdict\":\"pass\",\"ts\":\"2026-12-30T09:00:00+08:00\",\"recv\":\"2026-12-30T09:00:01+08:00\"}\n"
+        File.writeTo(repDir + "/2023000001.jsonl", rec.toArray())
+        if (tplCount == 9) {
+            let rep = buildReportDocx(repRoot, "信号测试", "gibbs", "2023000001", "李四", false)
+            if (!rep.ok) {
+                println("  报告自检失败：${rep.err}")
+                e33 += 1.0
+            } else {
+                if (rep.bytes[0] != 80 || rep.bytes[1] != 75) { e33 += 1.0 }
+                // docx 是 store 未压缩，中文 token 值可直接按字节检索（不能整体当 UTF-8 解码：PNG 段不是文本）
+                if (!byteContains(rep.bytes, "姓名：李四".toArray())) { e33 += 1.0 }
+                if (!byteContains(rep.bytes, "学号：2023000001".toArray())) { e33 += 1.0 }
+                if (!byteContains(rep.bytes, "wave=square&amp;K=7".toArray())) { e33 += 1.0 }
+                if (rep.missing != Int64(rep.steps)) { e33 += 1.0 }        // 没传截图 → 全部占位
+            }
+        } else {
+            println("  模板缺失：只找到 ${tplCount} / 9 份")
+        }
+    } catch (e: Exception) {
+        println("  [M2-3] 报告自检异常：${e}")
+        e33 += 1.0
+    }
+    try {
+        remove(repRoot, recursive: true)
+    } catch (e: Exception) {}
+    check("个人报告自动生成（9 份模板、token 全替换、槽位守恒）", e33 < 0.5, e33)
 
     println("=== 结果: ${gPass} 通过, ${gFail} 失败 ===")
     return gFail

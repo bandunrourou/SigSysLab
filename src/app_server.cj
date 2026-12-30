@@ -22,11 +22,12 @@ public func contentType(path: String): String {
 
 // cors 为空串时不发 CORS 头（同源请求本来不需要）；只有本机/私有网段 Origin 会被反射
 public func sendResponse(client: TcpSocket, status: String, ctype: String, body: Array<Byte>,
-                         cors!: String = ""): Unit {
+                         cors!: String = "", extraHead!: String = ""): Unit {
     var head = "HTTP/1.1 ${status}\r\nContent-Type: ${ctype}\r\n"
     if (cors.size > 0) {
         head += "Access-Control-Allow-Origin: ${cors}\r\nAccess-Control-Allow-Headers: Content-Type, X-SigSysLab-Token\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
     }
+    if (extraHead.size > 0) { head += extraHead }
     head += "Cache-Control: no-store\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n"
     client.write(head.toArray())
     if (body.size > 0) { client.write(body) }
@@ -82,6 +83,7 @@ public func handleConnection(sock: TcpSocket, webDir: String, lanIp: String, por
         var acc = ArrayList<Byte>()
         var headLen: Int64 = -1
         var need: Int64 = -1
+        var limit: Int64 = 65536
         while (true) {
             let n = client.read(buf)
             if (n <= 0) { break }
@@ -97,18 +99,20 @@ public func handleConnection(sock: TcpSocket, webDir: String, lanIp: String, por
                     let bytes = acc.toArray()
                     let head = String.fromUtf8(bytes[0..headLen])
                     need = headLen + contentLengthOf(head)
-                    // 单条提交上限 64 KB，超出直接 413，不读半包
-                    if (need - headLen > 65536) {
+                    // 截图上传放宽到 4 MB；其余接口（/submit、/quiz）仍是 64 KB
+                    let hint = head.split("\r\n")[0]
+                    if (hint.contains("/shot")) { limit = 4194304 }
+                    if (need - headLen > limit) {
                         sendResponse(client, "413 Payload Too Large", "application/json; charset=utf-8",
-                                     "{\"ok\":false,\"error\":\"请求体超过 64KB\"}".toArray())
+                                     "{\"ok\":false,\"error\":\"请求体超过上限\"}".toArray())
                         return
                     }
                 }
             }
             if (need >= 0 && Int64(acc.size) >= need) { break }
-            if (Int64(acc.size) > 65536 + 8192) {
+            if (Int64(acc.size) > limit + 8192) {
                 sendResponse(client, "413 Payload Too Large", "application/json; charset=utf-8",
-                             "{\"ok\":false,\"error\":\"请求体超过 64KB\"}".toArray())
+                             "{\"ok\":false,\"error\":\"请求体超过上限\"}".toArray())
                 return
             }
         }
@@ -121,10 +125,12 @@ public func handleConnection(sock: TcpSocket, webDir: String, lanIp: String, por
             return
         }
         var body = ""
+        var bodyBytes = Array<Byte>(0, repeat: UInt8(0))
         if (need > headLen) {
             let end = if (Int64(all.size) < need) { Int64(all.size) } else { need }
+            bodyBytes = all[headLen..end]
             try {
-                body = String.fromUtf8(all[headLen..end])
+                body = String.fromUtf8(bodyBytes)
             } catch (e: Exception) {
                 body = ""
             }
@@ -194,8 +200,65 @@ public func handleConnection(sock: TcpSocket, webDir: String, lanIp: String, por
             return
         }
 
+        // 评分口径（M2-2）：单一事实源 rubric.json，前端与教师端都读这一份
+        if (routeOnly == "/rubric") {
+            sendResponse(client, "200 OK", "application/json; charset=utf-8",
+                         rubricSummaryJson(loadRubric()).toArray(), cors: cors)
+            return
+        }
+
+        // 可判分题库（M2-1）：GET 取题（不含答案），POST 交卷
+        if (routeOnly == "/quiz") {
+            var qq = ""
+            let qparts = path.split("?")
+            if (qparts.size >= 2) { qq = qparts[1] }
+            if (method == "GET") {
+                let qexp = pStr(Params(qq), "exp", "signal")
+                sendResponse(client, "200 OK", "application/json; charset=utf-8",
+                             quizPublicJson(qexp).toArray(), cors: cors)
+                return
+            }
+            if (method != "POST") {
+                sendResponse(client, "405 Method Not Allowed", "application/json; charset=utf-8",
+                             "{\"ok\":false,\"error\":\"请用 GET 或 POST\"}".toArray(), cors: cors)
+                return
+            }
+            var qip = "local"
+            let qfwd = headerValue(req, "x-forwarded-for:")
+            if (qfwd.size > 0) { qip = qfwd }
+            let (code, out) = submitQuiz(body, qip, headerValue(req, "user-agent:"), dataDirOf())
+            let status = if (code == 200) { "200 OK" } else if (code == 400) {
+                "400 Bad Request"
+            } else {
+                "500 Internal Server Error"
+            }
+            sendResponse(client, status, "application/json; charset=utf-8", out.toArray(), cors: cors)
+            return
+        }
+
+        // 截图上传（M2-3）：POST /shot?class=&exp=&sid=&step=，body 为 PNG 原始字节
+        if (routeOnly == "/shot") {
+            if (method != "POST") {
+                sendResponse(client, "405 Method Not Allowed", "application/json; charset=utf-8",
+                             "{\"ok\":false,\"error\":\"请用 POST\"}".toArray(), cors: cors)
+                return
+            }
+            var sq = ""
+            let sparts = path.split("?")
+            if (sparts.size >= 2) { sq = sparts[1] }
+            let (code, out) = saveShot(Params(sq), bodyBytes, dataDirOf())
+            let status = if (code == 200) { "200 OK" } else if (code == 400) {
+                "400 Bad Request"
+            } else {
+                "500 Internal Server Error"
+            }
+            sendResponse(client, status, "application/json; charset=utf-8", out.toArray(), cors: cors)
+            return
+        }
+
         // 教师看板与导出（M1-5）：需要教师口令（?token= 或 X-SigSysLab-Token 头）
-        if (routeOnly == "/board" || routeOnly == "/export.csv") {
+        if (routeOnly == "/board" || routeOnly == "/export.csv" || routeOnly == "/report"
+            || routeOnly == "/archive.zip") {
             var bq = ""
             let bparts = path.split("?")
             if (bparts.size >= 2) { bq = bparts[1] }
@@ -212,9 +275,38 @@ public func handleConnection(sock: TcpSocket, webDir: String, lanIp: String, por
             if (routeOnly == "/board") {
                 sendResponse(client, "200 OK", "application/json; charset=utf-8",
                              boardJson(dataDirOf(), klass, bexp).toArray(), cors: cors)
-            } else {
+            } else if (routeOnly == "/export.csv") {
                 sendResponse(client, "200 OK", "text/csv; charset=utf-8",
                              boardCsv(dataDirOf(), klass, bexp), cors: cors)
+            } else if (routeOnly == "/report") {
+                // 个人报告（M2-3）：返回 docx 原始字节
+                let sid = pStr(bp, "sid", "")
+                if (sid.size == 0 || unsafeName(sid) || !expKnown(bexp)) {
+                    sendResponse(client, "400 Bad Request", "application/json; charset=utf-8",
+                                 "{\"ok\":false,\"error\":\"需要 class / exp / sid\"}".toArray(), cors: cors)
+                    return
+                }
+                let rep = buildReportDocx(dataDirOf(), klass, bexp, sid, pStr(bp, "name", ""), true)
+                if (!rep.ok) {
+                    sendResponse(client, "404 Not Found", "application/json; charset=utf-8",
+                                 "{\"ok\":false,\"error\":\"${jsonEscape(rep.err)}\"}".toArray(), cors: cors)
+                    return
+                }
+                let fname = "SigSysLab-" + sid + "-report.docx"
+                sendResponse(client, "200 OK",
+                             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                             rep.bytes, cors: cors,
+                             extraHead: "Content-Disposition: inline; filename=\"${fname}\"\r\n")
+            } else {
+                // 归档（M2-4）：全班 zip
+                if (klass.size == 0 || !expKnown(bexp)) {
+                    sendResponse(client, "400 Bad Request", "application/json; charset=utf-8",
+                                 "{\"ok\":false,\"error\":\"需要 class / exp\"}".toArray(), cors: cors)
+                    return
+                }
+                let zip = buildArchive(dataDirOf(), klass, bexp)
+                sendResponse(client, "200 OK", "application/zip", zip, cors: cors,
+                             extraHead: "Content-Disposition: attachment; filename=\"SigSysLab-${klass}-${bexp}.zip\"\r\n")
             }
             return
         }
