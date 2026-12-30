@@ -3,6 +3,7 @@ package cjsim
 import std.math.*
 import std.collection.*
 import std.convert.*
+import std.fs.*
 
 // ---------- 数值内核自检：保证仿真结果可信 ----------
 
@@ -301,6 +302,91 @@ public func runSelfTest(): Int64 {
     }
     if (!badJson) { e26 += 1.0 }
     check("提交记录解析与校验（坏 JSON / 非法实验 / 路径穿越被拒）", e26 < 0.5, e26)
+
+    // 27. 课中检查点（M1-4）：判据挂在步骤上、由内核指标判定，达标不漏、不达标必拦
+    var e27 = 0.0
+    var judgedSteps: Int64 = 0
+    for (name in experimentNames()) {
+        match (guideOf(name)) {
+            case Some(g) =>
+                var i: Int64 = 1
+                while (i <= g.steps.size) {
+                    match (judgeOfGuide(g, i)) {
+                        case Some(j) =>
+                            judgedSteps += 1
+                            // 用该步预设参数 + 固定种子，判据必须能复现为「达标」
+                            let p = Params(g.steps[i - 1].preset + "&seed=2023010101")
+                            let r = runExperiment(name, p)
+                            let (ok, actual, _) = judgeOutcome(r, j)
+                            if (!ok) {
+                                e27 += 1.0
+                                println("  [M1-4] ${name} 第 ${i} 步判据未达标：${actual}（${judgeTextOf(j)}）")
+                            }
+                        case None => ()
+                    }
+                    i += 1
+                }
+            case None => e27 += 1.0
+        }
+    }
+    if (judgedSteps != 15) { e27 += 1.0 }        // 15 条判据，漏挂/多挂都要报
+    // 反例：吉布斯第 2 步占空比拉到 0.3，超调量 0.25 必须被判为不达标
+    match (guideOf("gibbs")) {
+        case Some(g) =>
+            match (judgeOfGuide(g, 2)) {
+                case Some(j) =>
+                    let r = runExperiment("gibbs", Params("wave=square&K=7&duty=0.3&seed=2023010101"))
+                    let (ok, _, _) = judgeOutcome(r, j)
+                    if (ok) { e27 += 1.0 }
+                case None => e27 += 1.0
+            }
+            // 无判据的步骤必须返回 None（前端据此放行「以图上现象为准」）
+            match (judgeOfGuide(g, 1)) {
+                case Some(_) => e27 += 1.0
+                case None => ()
+            }
+        case None => e27 += 1.0
+    }
+    println("  判据步骤数：${judgedSteps}")
+    check("课中检查点判据可复现达标、不达标必拦（15 条判据）", e27 < 0.5, e27)
+
+    // 28. 教师看板（M1-5）：jsonl → 聚合行 → JSON/CSV（含 BOM 与列序）
+    var e28 = 0.0
+    let tmpRoot = "selftest_board_tmp"
+    let tmpDir2 = tmpRoot + "/信号测试/gibbs"
+    try {
+        Directory.create(tmpDir2, recursive: true)
+        let line = "{\"sid\":\"2023000001\",\"name\":\"李四\",\"class\":\"信号测试\",\"exp\":\"gibbs\",\"seed\":2023000001,\"step\":2,\"params\":{},\"metrics\":[],\"verdict\":\"pass\",\"ts\":\"2026-12-30T09:00:00+08:00\",\"recv\":\"2026-12-30T09:00:01+08:00\"}\n" +
+            "{\"sid\":\"2023000001\",\"name\":\"李四\",\"class\":\"信号测试\",\"exp\":\"gibbs\",\"seed\":2023000001,\"step\":2,\"params\":{},\"metrics\":[],\"verdict\":\"pass\",\"ts\":\"2026-12-30T09:05:00+08:00\",\"recv\":\"2026-12-30T09:05:01+08:00\"}\n" +
+            "{\"sid\":\"2023000001\",\"name\":\"李四\",\"class\":\"信号测试\",\"exp\":\"gibbs\",\"seed\":2023000001,\"step\":3,\"params\":{},\"metrics\":[],\"verdict\":\"fail\",\"ts\":\"2026-12-30T09:06:00+08:00\",\"recv\":\"2026-12-30T09:06:01+08:00\"}\n" +
+            "这不是一条合法记录\n"
+        File.writeTo(tmpDir2 + "/2023000001.jsonl", line.toArray())
+        let rows = boardRows(tmpRoot, "信号测试", "gibbs")
+        if (rows.size != 1) { e28 += 1.0 }
+        if (rows.size == 1) {
+            let r = rows[0]
+            if (r.sid != "2023000001" || r.name != "李四") { e28 += 1.0 }
+            if (r.submits != 3 || r.passSteps.size != 1 || r.fail != 1) { e28 += 1.0 }   // 第 2 步去重后只算 1 步达标
+            if (abs(r.minutes - 6.0) > 0.1) { e28 += 1.0 }                              // 09:00:01 → 09:06:01 = 6 分钟
+        }
+        let bj = boardJson(tmpRoot, "信号测试", "gibbs")
+        if (!bj.contains("\"students\":1") || !bj.contains("\"stepTotal\":5")) { e28 += 1.0 }
+        let csv = String.fromUtf8(boardCsv(tmpRoot, "信号测试", "gibbs"))
+        if (!csv.startsWith("\u{FEFF}") && !(csv.toArray()[0] == 239 && csv.toArray()[1] == 187 && csv.toArray()[2] == 191)) {
+            e28 += 1.0
+        }
+        if (!csv.contains("班级,学号,姓名,实验,种子,步骤完成,达标步骤")) { e28 += 1.0 }
+        if (!csv.contains("信号测试,2023000001,李四,gibbs,2023000001,1,1/5")) { e28 += 1.0 }
+        // 非法班级名不得被拼进路径读到别处
+        if (boardRows(tmpRoot, "../etc", "gibbs").size != 0) { e28 += 1.0 }
+    } catch (e: Exception) {
+        println("  [M1-5] 看板自检异常：${e}")
+        e28 += 1.0
+    }
+    try {
+        remove(tmpRoot, recursive: true)
+    } catch (e: Exception) {}
+    check("教师看板聚合与 CSV 导出（去重达标步 / 坏行跳过 / BOM / 列序）", e28 < 0.5, e28)
 
     println("=== 结果: ${gPass} 通过, ${gFail} 失败 ===")
     return gFail

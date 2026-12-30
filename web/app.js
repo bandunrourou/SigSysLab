@@ -20,7 +20,9 @@
     loading: false,
     seq: 0,
     lastMs: 0,
-    error: null
+    error: null,
+    /* M1-5 教师看板：口令 + 当前筛选 + 最近一次内核聚合结果 */
+    teacher: { token: '', cls: '', exp: '', data: null, err: '' }
   };
 
   var el = {};
@@ -286,13 +288,16 @@
         Charts.redraw($('subChart'));
       }, 40);
     }
+    if (view === 'teacher') loadBoard();
     syncUrl();
     window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
   }
 
   function syncUrl() {
     var q = '?exp=' + encodeURIComponent(state.key || '') + '&page=' + state.view +
-      (state.view === 'sim' ? '&step=' + (state.step + 1) : '');
+      (state.view === 'sim' ? '&step=' + (state.step + 1) : '') +
+      /* 教师看板把口令留在地址上，刷新后免再输入（teacher 视图才带） */
+      (state.view === 'teacher' && state.teacher.token ? '&token=' + encodeURIComponent(state.teacher.token) : '');
     try { history.replaceState(null, '', q); } catch (e) { /* file:// 下忽略 */ }
   }
 
@@ -932,6 +937,14 @@
     $('stepDoText').textContent = s.expect ? '把参数调整到本步状态后，先看图、再看指标，最后回到下面这条判据上核对。' : '';
     $('stepExpect').textContent = s.expect || '本步无硬性判据，以图上的现象为准。';
 
+    /* M1-4：判据文本由内核下发（阈值只在后端），前端只负责展示 */
+    var jb = $('stepJudge');
+    if (jb) {
+      var jt = s.judge || '';
+      jb.hidden = !jt;
+      if (jt) $('stepJudgeText').textContent = jt + '　达标才允许「标记完成」。';
+    }
+
     if (eks.length) {
       $('stepPreset').hidden = false;
       $('presetChips').innerHTML = eks.map(function (kv) {
@@ -984,17 +997,71 @@
     }
   }
 
+  /* M1-4 课中检查点：标记完成前先问内核，判据不达标就拦下并记一次失败 */
+  function checkStep(n) {
+    return fetch('/check?' + queryString() + '&step=' + n, { cache: 'no-store' })
+      .then(function (r) {
+        return r.json().then(function (j) { return j; }, function () { return { ok: false }; });
+      })
+      .catch(function () { return { ok: false }; });
+  }
+
+  function paintJudgeNote(text, bad) {
+    var jb = $('stepJudge');
+    if (!jb) return;
+    if (text) {
+      jb.hidden = false;
+      $('stepJudgeText').textContent = text;
+    }
+    jb.classList.toggle('bad', !!bad);
+  }
+
   function markDone() {
     var p = expProgress(state.key);
     var done = (p.done || []).slice();
     var n = state.step + 1;
     var at = done.indexOf(n);
-    if (at >= 0) done.splice(at, 1); else done.push(n);
-    patchProgress(state.key, { done: done });
-    paintGuide(state.data.guide);
-    if (at < 0) {
-      toast('第 ' + n + ' 步已标记完成');
-      submitRecord('pass');       // M1-1：标记完成即上报一条记录
+    if (at >= 0) {                       // 取消标记：无需核验
+      done.splice(at, 1);
+      patchProgress(state.key, { done: done });
+      paintGuide(state.data && state.data.guide);
+      return;
+    }
+    var btn = $('btnDone');
+    if (btn.classList.contains('checking')) return;
+    btn.classList.add('checking');
+    btn.disabled = true;
+    checkStep(n).then(function (res) {
+      btn.classList.remove('checking');
+      btn.disabled = false;
+      if (!res || res.ok === false) {
+        /* 内核不可用时不能假装核验过：明确告知，按人工核对放行 */
+        toast('内核未连接，按图核对后已标记（未自动核验）');
+        accept(n);
+        return;
+      }
+      if (res.pass || res.judged === false) {
+        accept(n);
+        if (res.judged === false) {
+          toast('本步无自动判据，已按图上现象标记');
+        } else {
+          toast('判据达标：' + res.metric + ' = ' + res.actual);
+        }
+        return;
+      }
+      /* 判据不达标：拦住「标记完成」，表现记一次失败，说清差在哪 */
+      var why = res.msg || ('判据 ' + (res.judge || '') + '，当前 ' + res.metric + ' = ' + res.actual);
+      paintJudgeNote('未达标：' + why + '。请按本步参数重算后再核。', true);
+      toast('判据未达标：' + (res.metric || '') + ' = ' + (res.actual || ''));
+      submitRecord('fail');
+    });
+
+    function accept(k) {
+      var d = (expProgress(state.key).done || []).slice();
+      if (d.indexOf(k) < 0) d.push(k);
+      patchProgress(state.key, { done: d });
+      paintGuide(state.data && state.data.guide);
+      submitRecord('pass');            // M1-1：标记完成即上报一条记录
     }
   }
 
@@ -1282,6 +1349,215 @@
     toast('已导出结果 JSON');
   }
 
+  /* ---------------- 教师看板（M1-5，?page=teacher） ---------------- */
+
+  function setTeachStat(text, mode) {
+    var s = $('teachStat');
+    if (!s) return;
+    s.textContent = text || '—';
+    s.className = 'engine-tag' + (mode ? ' ' + mode : '');
+  }
+
+  function teachEmptyRow(msg) {
+    $('teachRows').innerHTML = '<tr><td colspan="9" class="tbl-empty">' + esc(msg) + '</td></tr>';
+    $('teachCount').textContent = '—';
+  }
+
+  function fmtWhen(iso) {
+    if (!iso) return '—';
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
+    return m ? (m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5]) : iso;
+  }
+
+  function paintTeachFilters() {
+    var t = state.teacher;
+    var d = t.data || {};
+    var classes = d.classes || [];
+    var exps = d.exps || [];
+    var box = $('teachFilters');
+    if (!box) return;
+    var html = '<div class="ctl"><label for="teachCls">班级</label><div class="sel-wrap"><select id="teachCls">';
+    if (classes.length) {
+      html += classes.map(function (c) {
+        return '<option value="' + esc(c) + '"' + (c === t.cls ? ' selected' : '') + '>' + esc(c) + '</option>';
+      }).join('');
+    } else {
+      html += '<option value="">（data 目录下还没有班级）</option>';
+    }
+    html += '</select></div></div><div class="ctl"><label for="teachExp">实验</label><div class="sel-wrap"><select id="teachExp">';
+    if (exps.length) {
+      html += exps.map(function (k) {
+        var l = lab(k);
+        var label = l ? (l.num + ' · ' + l.name) : k;
+        return '<option value="' + esc(k) + '"' + (k === t.exp ? ' selected' : '') + '>' + esc(label) + '</option>';
+      }).join('');
+    } else {
+      html += '<option value="">（该班级还没有实验记录）</option>';
+    }
+    html += '</select></div></div>';
+    box.innerHTML = html;
+    if ($('teachCls')) {
+      $('teachCls').onchange = function () {
+        state.teacher.cls = this.value;
+        state.teacher.exp = '';
+        loadBoard();
+      };
+    }
+    if ($('teachExp')) {
+      $('teachExp').onchange = function () {
+        state.teacher.exp = this.value;
+        loadBoard();
+      };
+    }
+  }
+
+  function paintTeachKpis() {
+    var d = state.teacher.data || {};
+    var rows = d.rows || [];
+    var done = 0, fail = 0;
+    rows.forEach(function (r) { done += (r.steps || []).length; fail += r.fail || 0; });
+    var total = d.stepTotal || 0;
+    var avg = rows.length ? (done / rows.length).toFixed(1) : '0.0';
+    $('teachKpis').innerHTML = [
+      ['学生数', rows.length],
+      ['达标步骤数', done],
+      ['人均达标步', avg],
+      ['整班完成率', total > 0 && rows.length ? Math.round(done / (rows.length * total) * 100) + '%' : '—'],
+      ['提交记录', d.submits || 0],
+      ['判据失败', fail]
+    ].map(function (kv) {
+      return '<div class="metric"><span class="m-k">' + esc(kv[0]) + '</span><b class="m-v">' + esc(kv[1]) + '</b></div>';
+    }).join('');
+  }
+
+  function paintTeachRows() {
+    var d = state.teacher.data || {};
+    var rows = d.rows || [];
+    var total = d.stepTotal || 0;
+    if (!rows.length) {
+      teachEmptyRow('该班级 / 实验还没有学生提交记录（学生点「标记完成」并上报后这里才有数据）');
+      return;
+    }
+    $('teachCount').textContent = rows.length + ' 人 · 跳过 ' + total + ' 步';
+    $('teachRows').innerHTML = rows.map(function (r) {
+      var pass = (r.steps || []).length;
+      var rate = total > 0 ? pass / total : 0;
+      var cls = rate >= 1 ? 'ok' : (rate > 0 ? 'warn' : 'bad');
+      return '<tr>' +
+        '<td class="sid">' + esc(r.sid) + '</td>' +
+        '<td class="name">' + esc(r.name || '—') + '</td>' +
+        '<td class="num">' + pass + ' / ' + total + '</td>' +
+        '<td class="num ' + cls + '">' + (total > 0 ? Math.round(rate * 100) + '%' : '—') + '</td>' +
+        '<td class="num">' + (r.submits || 0) + '</td>' +
+        '<td class="num' + (r.fail ? ' bad' : '') + '">' + (r.fail || 0) + '</td>' +
+        '<td>' + esc(fmtWhen(r.last)) + '</td>' +
+        '<td class="num">' + (typeof r.minutes === 'number' ? r.minutes.toFixed(1) : '—') + '</td>' +
+        '<td class="num">' + (r.seed || '—') + '</td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  function paintTeachDenied(msg) {
+    state.teacher.data = null;
+    setTeachStat('未授权', 'bad');
+    setTeachCsv(false);
+    $('teachKpis').innerHTML = '';
+    paintTeachFilters();
+    teachEmptyRow(msg);
+  }
+
+  function setTeachCsv(on) {
+    var b = $('btnTeachCsv');
+    if (b) b.disabled = !on;
+  }
+
+  function loadBoard() {
+    var t = state.teacher;
+    if (!t.token) {
+      setTeachStat('待输入口令', 'wait');
+      teachEmptyRow('教师看板需要口令：在右上输入框填口令（默认 teacher，服务端可用 SIGSYSLAB_TOKEN 覆盖），或在地址后加 &token=你的口令。');
+      return;
+    }
+    var q = 'class=' + encodeURIComponent(t.cls || '') + '&exp=' + encodeURIComponent(t.exp || '') +
+      '&token=' + encodeURIComponent(t.token);
+    setTeachStat('载入中…', 'wait');
+    fetch('/board?' + q, { cache: 'no-store' })
+      .then(function (r) {
+        return r.json().then(function (j) { return { status: r.status, body: j }; }, function () {
+          return { status: r.status, body: null };
+        });
+      })
+      .then(function (res) {
+        if (res.status === 403) {
+          paintTeachDenied('口令不正确（服务端默认 teacher，可用环境变量 SIGSYSLAB_TOKEN 覆盖）。');
+          $('teachToken').classList.add('bad');
+          return;
+        }
+        if (!res.body || !res.body.ok) {
+          setTeachStat('内核未连接', 'bad');
+          teachEmptyRow('读不到看板数据：请确认服务在运行，且 data 目录可读。');
+          return;
+        }
+        $('teachToken').classList.remove('bad');
+        var d = res.body;
+        /* 两级选择：先自动落到第一个班级，再落到该班第一个有记录的实验 */
+        if (!t.cls && (d.classes || []).length) {
+          t.cls = d.classes[0];
+          loadBoard();
+          return;
+        }
+        var exps = d.exps || [];
+        if (t.cls && exps.length && exps.indexOf(t.exp) < 0) {
+          t.exp = exps[0];
+          loadBoard();
+          return;
+        }
+        t.data = d;
+        t.cls = d['class'] || t.cls;
+        t.exp = d.exp || t.exp;
+        setTeachStat('已更新 ' + new Date().toTimeString().slice(0, 5), 'ok');
+        setTeachCsv(true);
+        paintTeachFilters();
+        paintTeachKpis();
+        paintTeachRows();
+        syncUrl();
+      })
+      .catch(function () {
+        setTeachStat('内核未连接', 'bad');
+        teachEmptyRow('请求失败：请确认 main.exe serve 正在运行。');
+      });
+  }
+
+  function exportCsv() {
+    var t = state.teacher;
+    if (!t.token) { toast('先输入教师口令'); return; }
+    var q = 'class=' + encodeURIComponent(t.cls || '') + '&exp=' + encodeURIComponent(t.exp || '') +
+      '&token=' + encodeURIComponent(t.token);
+    var a = document.createElement('a');
+    a.href = '/export.csv?' + q;
+    a.download = 'SigSysLab-' + (t.cls || 'all') + '-' + (t.exp || 'all') + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast('已导出 CSV（UTF-8 BOM，可直接用 Excel 打开）');
+  }
+
+  function bindTeacher() {
+    var tk = $('teachToken');
+    if (!tk) return;
+    tk.value = state.teacher.token;
+    tk.onchange = function () {
+      state.teacher.token = this.value.trim();
+      try { localStorage.setItem('sigsyslab.token', state.teacher.token); } catch (e) { /* 隐私模式忽略 */ }
+      loadBoard();
+    };
+    tk.onkeydown = function (e) {
+      if (e.key === 'Enter') { this.onchange(); }
+    };
+    $('btnTeachLoad').onclick = loadBoard;
+    $('btnTeachCsv').onclick = exportCsv;
+  }
+
   /* ---------------- 初始化 ---------------- */
 
   function boot() {
@@ -1293,8 +1569,20 @@
     var key = q.get('exp');
     if (!LABS.some(function (l) { return l.key === key; })) key = 'signal';
     var view = q.get('page');
-    if (['home', 'doc', 'sim'].indexOf(view) < 0) view = 'home';
+    if (['home', 'doc', 'sim', 'teacher'].indexOf(view) < 0) view = 'home';
     var stepQ = parseInt(q.get('step'), 10);
+
+    /* 教师看板口令：地址优先，其次本地记住的（?token= 可手工传给同事） */
+    state.teacher.token = q.get('token') || (function () {
+      try { return localStorage.getItem('sigsyslab.token') || ''; } catch (e) { return ''; }
+    })();
+    if (q.get('token')) {
+      try { localStorage.setItem('sigsyslab.token', state.teacher.token); } catch (e) { /* 忽略 */ }
+    }
+    if (view === 'teacher') {
+      state.teacher.cls = q.get('class') || '';
+      state.teacher.exp = q.get('exp') || '';
+    }
 
     state.key = key;
     state.vals = defaultsOf(key);
@@ -1309,11 +1597,12 @@
     $('kpiSteps').textContent = totalSteps();
     $('kpiMinutes').textContent = LABS.reduce(function (a, l) { return a + (l.minutes || 0); }, 0);
     bind();
+    bindTeacher();
     setView(view);
 
-    if (!who()) {
-      showWho(false);            // 首次进入先登记班级 / 学号 / 姓名（M1-2）
-    } else if (!localStorage.getItem('sigsyslab.helpSeen') && !location.search) {
+    if (view !== 'teacher' && !who()) {
+      showWho(false);            // 首次进入先登记班级 / 学号 / 姓名（M1-2）；教师看板不要求登记
+    } else if (view !== 'teacher' && !localStorage.getItem('sigsyslab.helpSeen') && !location.search) {
       showHelp(true);
     }
 

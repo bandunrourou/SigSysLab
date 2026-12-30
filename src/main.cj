@@ -43,6 +43,10 @@ main(args: Array<String>): Int64 {
         if (args.size > 2) { webDir = args[2] }
         startServer(UInt16(portI), webDir)
         return 0
+    } else if (cmd == "netinfo") {
+        // 教师排障用：打印局域网访问地址与端口
+        println(lanInfoJson(UInt16(8770), detectLanIp()))
+        return 0
     } else if (cmd == "selftest") {
         return runSelfTest()
     } else if (cmd == "experiments") {

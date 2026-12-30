@@ -19,6 +19,35 @@ public struct GuideStep {
     }
 }
 
+// 检查点判据（M1-4）：某一步必须满足的内核指标区间。判据只在仓颉侧定义，
+// 前端只拿到一句可展示的文字，实际比较由 /check 用内核指标完成。
+public struct JudgeDef {
+    public var step: Int64
+    public var metric: String
+    public var lo: Float64
+    public var hi: Float64
+    public var loOn: Bool
+    public var hiOn: Bool
+    public init(step: Int64, metric: String, lo: Float64, hi: Float64, loOn: Bool, hiOn: Bool) {
+        this.step = step
+        this.metric = metric
+        this.lo = lo
+        this.hi = hi
+        this.loOn = loOn
+        this.hiOn = hiOn
+    }
+}
+
+// 判据的展示文本，例如「最大超调量 ∈ [0.150, 0.220]」
+public func judgeTextOf(j: JudgeDef): String {
+    if (j.loOn && j.hiOn) {
+        return "${j.metric} ∈ [${fmt3(j.lo)}, ${fmt3(j.hi)}]"
+    }
+    if (j.loOn) { return "${j.metric} ≥ ${fmt3(j.lo)}" }
+    if (j.hiOn) { return "${j.metric} ≤ ${fmt3(j.hi)}" }
+    return "${j.metric} 需有数值"
+}
+
 public struct Guide {
     public var exp: String
     public var title: String
@@ -35,6 +64,7 @@ public struct Guide {
     public var track: String            // 课内必做 / 课后选做
     public var core: Int64              // 课内要做的步数（前 core 步），其余为课后拓展
     public var pretest: ArrayList<PreQ> // 课前自测（3 题，单选）
+    public var judges: ArrayList<JudgeDef> // 检查点判据（M1-4），可为空
     public init(exp: String, title: String, goal: String, prereq: String,
                 formula: String, level: String, minutes: Int64, summary: String) {
         this.exp = exp
@@ -52,6 +82,7 @@ public struct Guide {
         this.track = "课后选做"
         this.core = 0
         this.pretest = ArrayList<PreQ>()
+        this.judges = ArrayList<JudgeDef>()
     }
 }
 
@@ -97,6 +128,28 @@ public func gParam(g: Guide, k: String, d: String): Unit {
 
 public func gPit(g: Guide, s: String): Unit {
     g.pitfalls.add(s)
+}
+
+// 检查点判据：区间判据（M1-4）。metric 必须与内核 metrics 里的指标名完全一致。
+public func gJudge(g: Guide, step: Int64, metric: String, lo: Float64, hi: Float64): Unit {
+    g.judges.add(JudgeDef(step, metric, lo, hi, true, true))
+}
+
+// 单边判据：只要求不小于 lo（例如「虚轴在 ROC 内 = 1」）
+public func gJudgeAtLeast(g: Guide, step: Int64, metric: String, lo: Float64): Unit {
+    g.judges.add(JudgeDef(step, metric, lo, 0.0, true, false))
+}
+
+// 单边判据：只要求不大于 hi（例如「交换律误差 ≈ 0」）
+public func gJudgeAtMost(g: Guide, step: Int64, metric: String, hi: Float64): Unit {
+    g.judges.add(JudgeDef(step, metric, 0.0, hi, false, true))
+}
+
+public func judgeOfGuide(g: Guide, step: Int64): ?JudgeDef {
+    for (j in g.judges) {
+        if (j.step == step) { return Some(j) }
+    }
+    return None
 }
 
 // ---------- 实验一 ----------
@@ -159,6 +212,9 @@ public func guideSignal(): Guide {
     gPre(g, "尺度变换 x(2t) 会让波形在时间轴上怎样变化？",
          ["展宽一倍", "压缩一半", "完全不变"], 1,
          "时间轴压缩 2 倍：原来 1 s 的变化被压进 0.5 s，对应频率升高一倍。")
+    // M1-4 检查点：正弦波的 RMS 必须落在 A/√2 附近（A 可被种子微调 ±3%）
+    gJudge(g, 1, "均方根 RMS", 0.62, 0.80)
+    gJudge(g, 2, "均方根 RMS", 0.90, 1.08)
     return g
 }
 
@@ -214,6 +270,9 @@ public func guideConvolution(): Guide {
     gPre(g, "圆周卷积与线性卷积在什么条件下结果一致？",
          ["任何长度都一致", "补零到 N ≥ nx+nh−1 后一致", "只在频域一致，时域永远不同"], 1,
          "点数足够（≥ nx+nh−1）时圆周卷积才不会发生时域回卷，与线性卷积相同。")
+    // M1-4 检查点：线性卷积长度必须等于 nx+nh-1，交换律误差必须为 0
+    gJudge(g, 1, "卷积输出长度", 110.5, 111.5)
+    gJudgeAtMost(g, 2, "交换律误差 conv(x,h)-conv(h,x)", 0.000001)
     return g
 }
 
@@ -275,6 +334,9 @@ public func guideFourier(): Guide {
     gPre(g, "5.5 Hz 的谱线落在两根谱线之间（Δf=1 Hz），频谱上会看到什么？",
          ["能量泄漏到邻近谱线", "幅度精确减半", "相位翻转 180°"], 0,
          "频率不在谱线中心时能量向邻近谱线扩散，这就是频谱泄漏，需要加窗抑制。")
+    // M1-4 检查点：主谱峰必须落在 5 Hz 附近；Parseval 能量差必须为 0 量级
+    gJudge(g, 1, "主频估计 (Hz)", 4.5, 5.5)
+    gJudgeAtMost(g, 6, "Parseval 能量差", 0.000001)
     return g
 }
 
@@ -330,6 +392,9 @@ public func guideGibbs(): Guide {
     gPre(g, "把谐波项数 K 从 7 增加到 40，跳变处的最大超调量会怎样？",
          ["趋近于 0", "稳定在约跳变幅度的 9%", "随 K 线性增大"], 1,
          "吉布斯超调是截断固有的：K 增大只让振荡区域变窄，峰值固定约 0.08949 倍跳变幅度。")
+    // M1-4 检查点：吉布斯超调必须停在约 9%（0.18），K 被种子挪 1 档仍应落区间内
+    gJudge(g, 2, "最大超调量", 0.14, 0.24)
+    gJudge(g, 3, "最大超调量", 0.14, 0.24)
     return g
 }
 
@@ -392,6 +457,8 @@ public func guideFilter(): Guide {
     gPre(g, "二阶谐振器的极点半径 r 越接近 1，频率响应会怎样？",
          ["谐振峰更尖、衰减更慢", "曲线更平坦", "立即发散不稳定"], 0,
          "r→1 时极点贴近单位圆，谐振峰变高变尖；r>1 才发散，r=1 处于临界。")
+    // M1-4 检查点：截止频率处增益应接近 -6 dB 点（约 0.5）
+    gJudge(g, 3, "截止频率处增益", 0.30, 0.70)
     return g
 }
 
@@ -452,6 +519,8 @@ public func guideSampling(): Guide {
     gPre(g, "量化位数每增加 1 bit，量化信噪比大约提高多少？",
          ["3 dB", "6 dB", "12 dB"], 1,
          "SQNR ≈ 6.02·bits + 1.76 dB，每多 1 bit 约提高 6 dB。")
+    // M1-4 检查点：欠采样后表观频率应为 |15-24| = 9 Hz
+    gJudge(g, 2, "混叠表观频率 (Hz)", 7.5, 10.5)
     return g
 }
 
@@ -507,6 +576,8 @@ public func guideModulation(): Guide {
     gPre(g, "fc=40 Hz、fm=4 Hz 的 AM 信号，采样率至少要多少才不混叠？",
          ["40 Hz", "88 Hz", "256 Hz"], 1,
          "最高频率成分是 fc+fm=44 Hz，按奈奎斯特定理 fs > 88 Hz；只看 fc 是不够的。")
+    // M1-4 检查点：占用带宽必须为 2·fm
+    gJudge(g, 1, "占用带宽 2fm (Hz)", 7.0, 8.6)
     return g
 }
 
@@ -574,6 +645,9 @@ public func guideTransform(): Guide {
     gPre(g, "映射 z = e^{sT} 把 s 左半平面映射到 z 平面的哪里？",
          ["单位圆内", "单位圆外", "单位圆上"], 0,
          "Re(s)<0 对应 |z|<1；这正是「s 稳定 ⇔ z 稳定」的几何解释。")
+    // M1-4 检查点：单边指数在 z 平面的单位圆必须在 ROC 内；双边指数有两个极点
+    gJudge(g, 3, "单位圆在 ROC 内 (1=是)", 1.0, 1.0)
+    gJudge(g, 4, "极点个数", 1.5, 2.5)
     return g
 }
 
@@ -649,6 +723,9 @@ public func guideState(): Guide {
     gPre(g, "状态反馈 u = r − Kx 会改变系统的什么？",
          ["A−BK 的特征值（极点）", "输入矩阵 B", "初始状态 x(0)"], 0,
          "反馈把 A 换成 A−BK，通过选 K 可把闭环极点配置到指定位置。")
+    // M1-4 检查点：a1=2 时阻尼类型编码为 2（欠阻尼）；k0=0 时能观矩阵 det 非零
+    gJudge(g, 2, "阻尼类型编码 (0过/1临/2欠/3不稳)", 1.5, 2.5)
+    gJudgeAtMost(g, 8, "能观矩阵 det [C;CA]", 0.000001)
     return g
 }
 
@@ -697,7 +774,16 @@ public func guideToJson(g: Guide): String {
         sb.append(jsonEscape(s.preset))
         sb.append("\",\"expect\":\"")
         sb.append(jsonEscape(s.expect))
-        sb.append("\"}")
+        sb.append("\"")
+        // 检查点判据（M1-4）：只下发展示文本，比较在内核侧完成
+        match (judgeOfGuide(g, i + 1)) {
+            case Some(j) =>
+                sb.append(",\"judge\":\"")
+                sb.append(jsonEscape(judgeTextOf(j)))
+                sb.append("\"")
+            case None => ()
+        }
+        sb.append("}")
         i += 1
     }
     sb.append("],\"qa\":[")
@@ -818,6 +904,11 @@ public func guideCheck(): (Int64, Int64) {
                 if (g.title.size == 0 || g.goal.size == 0 || g.summary.size == 0) { bad += 1 }
                 for (s in g.steps) {
                     if (s.preset.size == 0 || s.expect.size == 0) { bad += 1 }
+                }
+                // M1-4：判据的步骤号必须在范围内，且指标名非空
+                for (j in g.judges) {
+                    if (j.step < 1 || j.step > g.steps.size || j.metric.size == 0) { bad += 1 }
+                    if (!j.loOn && !j.hiOn) { bad += 1 }
                 }
             case None => bad += 1
         }

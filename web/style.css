@@ -1240,3 +1240,60 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* 种子生效时给标签加一个提示点 */
 .seed-tag.adj { color: #b45309; background: #fffbeb; border-color: #fde68a; }
 .seed-tag.adj::after { content: " *"; font-family: var(--font, inherit); }
+
+/* =============================================================================
+ * 10.7 课中检查点（M1-4）与教师看板（M1-5）
+ * ============================================================================= */
+
+/* 引导面板里的「内核判据」块：与「预期现象」同构，用蓝色区分自动核验 */
+.step-judge {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 9px 11px; border-radius: 9px;
+  background: #f4f8ff; border: 1px solid #dbe7fb;
+}
+.step-judge b { font-size: 10.6px; color: var(--brand); letter-spacing: .02em; }
+.step-judge span { font-size: 11.8px; color: #1e3a8a; line-height: 1.66; }
+.step-judge.bad { background: #fff5f5; border-color: #fbd0d0; }
+.step-judge.bad b, .step-judge.bad span { color: #b42318; }
+#btnDone.checking { opacity: .6; cursor: progress; }
+
+/* ---- 教师看板：整页高度链，只让表格内部滚动（页面本身零滚动条） ---- */
+body[data-view="teacher"] .rail { display: none; }   /* 教师不选实验，左侧实验栏无意义，让出宽度给表格 */
+body[data-view="teacher"] .who-chip { display: none; }  /* 学生身份 chip 与教师无关 */
+#viewTeacher.active { flex: 1 1 auto; }
+#viewTeacher .bench-head { margin-bottom: 12px; }
+#viewTeacher .bh-num { font-family: var(--font); font-size: 15px; }
+#viewTeacher .bh-tools { align-items: center; }
+.tk-input {
+  width: 132px; padding: 5px 9px; font-size: 11.8px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 9px;
+  font-family: var(--mono);
+}
+.tk-input:focus { outline: none; border-color: #93b4ef; }
+.tk-input.bad { border-color: #f0a8a8; background: #fff7f7; }
+
+.teach-grid { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; }
+.teach-top { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.teach-top .controls { gap: 9px; }
+.teach-table { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.teach-table > .panel-body { flex: 1 1 auto; min-height: 0; padding: 0; overflow: auto; }
+
+.tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tbl thead th {
+  position: sticky; top: 0; z-index: 1;
+  padding: 8px 12px; text-align: left; white-space: nowrap;
+  font-size: 10.8px; font-weight: 600; color: var(--muted); letter-spacing: .03em;
+  background: var(--surface-2); border-bottom: 1px solid var(--line);
+}
+.tbl tbody td {
+  padding: 7px 12px; border-bottom: 1px solid var(--line-2);
+  color: var(--ink-2); white-space: nowrap;
+}
+.tbl tbody tr:hover td { background: #fafcff; }
+.tbl .num { text-align: right; font-family: var(--mono); }
+.tbl .sid { font-family: var(--mono); color: var(--ink); }
+.tbl .name { font-weight: 600; color: var(--ink); }
+.tbl .tbl-empty { padding: 22px 12px; text-align: center; color: var(--faint); }
+.tbl .ok { color: #047857; font-weight: 600; }
+.tbl .warn { color: #b45309; }
+.tbl .bad { color: #b42318; }

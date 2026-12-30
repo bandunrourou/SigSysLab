@@ -279,6 +279,7 @@
               <p class="step-text" id="stepText"></p>
               <div class="step-do" id="stepDo" hidden><b>这一小步要做什么</b><span id="stepDoText"></span></div>
               <div class="step-expect"><b>预期现象 / 判据</b><span id="stepExpect"></span></div>
+              <div class="step-judge" id="stepJudge" hidden><b>内核判据（自动核验）</b><span id="stepJudgeText"></span></div>
               <div class="step-preset" id="stepPreset" hidden><b>参数变更</b><div class="preset-chips" id="presetChips"></div></div>
               <div class="step-actions">
                 <button class="btn ghost sm" id="btnPrev">← 上一步</button>
@@ -289,6 +290,52 @@
               <p class="step-tip">快捷键：← / → 切步 · Esc 关弹窗</p>
             </div>
           </aside>
+        </div>
+      </section>
+
+      <!-- ---------- 视图 4：教师看板（M1-5，?page=teacher） ---------- -->
+      <section class="view" id="viewTeacher">
+        <header class="bench-head">
+          <div class="bh-title">
+            <span class="bh-num">教</span>
+            <div>
+              <h1 id="teachTitle">教师看板 · 班级达成情况</h1>
+              <p id="teachDesc">按班级 / 实验汇总学生进度，数据来自教学服务器 data 目录（学生机上报的 jsonl 记录）。</p>
+            </div>
+          </div>
+          <div class="bh-tools">
+            <input class="tk-input" id="teachToken" placeholder="教师口令" autocomplete="off" spellcheck="false">
+            <button class="btn ghost sm" id="btnTeachLoad">刷新</button>
+            <button class="btn ghost sm" id="btnTeachCsv">导出 CSV</button>
+            <span class="engine-tag" id="teachStat">—</span>
+          </div>
+        </header>
+
+        <div class="teach-grid">
+          <div class="teach-top">
+            <section class="panel">
+              <div class="panel-head"><h2>筛选</h2><span class="hint" id="teachScope">班级 · 实验</span></div>
+              <div class="panel-body"><div class="controls" id="teachFilters"></div></div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2>汇总</h2><span class="hint">由仓颉内核聚合</span></div>
+              <div class="panel-body"><div class="metric-strip" id="teachKpis"></div></div>
+            </section>
+          </div>
+          <section class="panel teach-table">
+            <div class="panel-head"><h2>学生明细</h2><span class="hint" id="teachCount">—</span></div>
+            <div class="panel-body tbl-wrap">
+              <table class="tbl" id="teachTbl">
+                <thead>
+                  <tr>
+                    <th>学号</th><th>姓名</th><th class="num">完成步数</th><th class="num">达标</th>
+                    <th class="num">提交</th><th class="num">失败</th><th>最近提交</th><th class="num">用时(分)</th><th class="num">种子</th>
+                  </tr>
+                </thead>
+                <tbody id="teachRows"><tr><td colspan="9" class="tbl-empty">载入中…</td></tr></tbody>
+              </table>
+            </div>
+          </section>
         </div>
       </section>
 

@@ -1,6 +1,6 @@
 @echo off
 rem ===================================================================
-rem  SigSysLab v0.0.8 - launcher for the offline green package
+rem  SigSysLab v0.1.1 - launcher for the offline green package
 rem  Double-click: start the local service (minimized), then open the
 rem  UI full screen (Edge/Chrome kiosk window, no title bar, no tabs).
 rem
@@ -8,6 +8,7 @@ rem  Optional switches (run from cmd):
 rem    /tab         open in a normal browser tab instead
 rem    /window      open in an app window (no address bar, not full screen)
 rem    /nobrowser   start the service only
+rem    /netinfo     print the LAN address for student machines and exit
 rem    /probe       print the detected browser and exit
 rem ===================================================================
 setlocal EnableExtensions
@@ -17,6 +18,7 @@ set "MODE=fullscreen"
 if /i "%~1"=="/tab" set "MODE=tab"
 if /i "%~1"=="/window" set "MODE=window"
 if /i "%~1"=="/nobrowser" set "MODE=none"
+if /i "%~1"=="/netinfo" set "MODE=netinfo"
 if /i "%~1"=="/probe" set "MODE=probe"
 
 set "APP="
@@ -33,9 +35,11 @@ call :find_edge
 if not defined BROWSER call :find_chrome
 
 if /i "%MODE%"=="probe" goto :probe
+if /i "%MODE%"=="netinfo" goto :netinfo
 
 echo SigSysLab - Signals and Systems Virtual Simulation Lab
 echo URL : %URL%
+echo Teacher board : %URL%?page=teacher^&token=teacher
 echo Mode: %MODE%
 if defined BROWSER echo UI  : "%BROWSER%"
 if not defined BROWSER echo UI  : default browser (Edge/Chrome not found)
@@ -89,6 +93,14 @@ exit /b 0
 :opendefault
 start "" "%URL%"
 echo Edge/Chrome not found; opened with the default browser. Press F11 for full screen.
+exit /b 0
+
+:netinfo
+echo Lan address detected by the kernel (students open it in a browser):
+"%APP%" netinfo
+echo.
+echo If the address is wrong, run:  set SIGSYSLAB_LAN=192.168.x.x   then start again.
+pause
 exit /b 0
 
 :probe

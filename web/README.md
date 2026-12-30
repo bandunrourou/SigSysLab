@@ -42,6 +42,7 @@ web/
 | 总览 `home` | 首屏 hero（标题 + 4 张 KPI 卡 + 右侧 Lab bench 示意图）、三步用法条与架构条；实验切换走左侧实验栏 | `?page=home`               |
 | 讲义 `doc`  | 左列：目标、预备知识、核心公式、原理讲解；右列：观察提示、实验结论・达标判据、常见误区；右栏：参数速查、思考题 | `?exp=xxx&page=doc`        |
 | 仿真台 `sim` | 参数栏 / 图表区 / 引导栏 三栏                                      | `?exp=xxx&page=sim&step=N` |
+| 教师 `teacher` | 筛选（班级 / 实验）+ 汇总 KPI + 学生明细表（表内滚动）              | `?page=teacher&token=xxx` |
 
 `step=N` 会自动套用该步的 `preset` 参数，分享链接即可复现同一现象。
 
@@ -58,6 +59,8 @@ web/
 * 讲义：正文区 `.doc-main` 是 **两列语义分区**—— 左列「实验目标 / 预备知识 / 核心公式 / 原理讲解」，右列「观察提示 / 实验结论・达标判据 / 常见误区」；右栏 `.doc-side` 放参数速查与思考题。`app.js` 的 `fitDocMain()` 渲染后量每列「卡片高度之和 ÷ 可用高度」：内容偏多按比例 `zoom` 缩小，略少则最多放大到 1.1 倍，随后 `balanceDocGaps()` 把富余高度均摊成列内间距，做到**两列底边对齐、整页铺满、不裁切不滚动**；窗口 resize 与异步数据到位后会补测一轮；讲义页不可见时（如停在仿真台）`fitDocMain()` 直接跳过并清空 zoom—— 隐藏容器量到的高度是 0，若据此缩放会把正文压成一团，切回讲义时 `setView('doc')` 再补两轮重排测量。
 
 * 仿真台：`.bench` 三栏等高，图表区 `.plots` 用 flex 按权重分高（主图 1.25、副图 1，`field` 类副图 1.7 给相平面 / 热力图更多高度），指标条与提示卡给固定上限，把余量全部让给画布。
+
+* 教师看板：`#viewTeacher.active` 走整页高度链（`.teach-grid` flex 列 → 上排筛选/汇总 → 下方 `.teach-table` `flex:1`），**唯一允许滚动的是表格容器** `.teach-table > .panel-body{overflow:auto}`，`thead th` 用 `position:sticky` 吸顶；教师视图隐藏左侧实验栏与学生身份 chip（`body[data-view="teacher"] .rail/.who-chip{display:none}`），被测分辨率下 `scrollY / body / documentElement` 溢出均为 0。
 
 * 响应式分档（2026-12 rev）：≥1900 画布放宽到 1960px、hero 高 clamp (620px,66vh,900px)、字号再上一档；1600–1900 画布 1760px、hero clamp (560px,68vh,800px)；1101–1366 KPI / 正文字号单独压缩；≤1400 仿真台三栏改两栏并压缩指标与提示卡（覆盖 1366×768 笔记本）；≤1280 收窄参数栏、引导栏；≤1100 总览改单列；≤1040/720 进一步降列（1040 以下参数栏变顶部横条）。
 
@@ -101,7 +104,11 @@ GET /api?exp=<key>&<参数>  →  { series[], metrics[], hints[], guide{} }
 
 
 
-* 引导步骤条：点任一步即跳转并套用该步参数；「应用此步参数」把 `preset` 写进控件；「标记完成」写入 localStorage。
+* 引导步骤条：点任一步即跳转并套用该步参数；「应用此步参数」把 `preset` 写进控件。
+
+* 课中检查点（M1-4）：`markDone()` 先 `GET /check?exp&step&<参数>&seed`，`pass=false` 时不置完成、把 `#stepJudge` 转红写入 `msg`（实测值与上下界差），并联带 `POST /submit` 记一条 `fail`；`judged=false` 直接放行；内核不可达时明确提示「未自动核验」再放行。前端只消费 `pass / actual / msg`，**判据阈值一律留在内核**。
+
+* 教师看板（M1-5）：`?page=teacher` 时 `boot()` 不弹身份登记，`loadBoard()` 依次读 `/board`（先自动落到第一个班级、再落到该班第一个有实验记录的 key），渲染筛选 / KPI / 明细；口令存 `localStorage['sigsyslab.token']` 并回写 `?token=`，`403` 时把输入框标红并给出口令来源说明；「导出 CSV」直接用 `<a href="/export.csv?...">` 交给浏览器下载。
 
 * 进度存储键 `sigsyslab.progress.v1`：`{exps:{key:{step,done:[],vals:{}}}}`，刷新不丢、可「导出 JSON」交给实验报告。
 

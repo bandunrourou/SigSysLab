@@ -3,8 +3,8 @@
 > 本文件是《信号与系统》课内实验平台的**开发规范与路线基线**。README 面向使用者（怎么装、怎么用），本文件面向开发者（做什么、怎么算做完、不许破坏什么）。
 > 二者冲突时，以本文件为准；本文件未覆盖的细节，沿用 README 与 `web/README.md`（前端布局算法说明）。
 
-- 规范版本：spec v2（2026-12-30，新增 §15「优先仓颉技术栈」）
-- 代码基线：`v0.1.0` + `a0679a4`（M1-1~M1-3 落地：提交接口、身份登记、参数种子；自检 28 项）
+- 规范版本：spec v3（2026-12-30，M1-4/5/6 落地：检查点、教师看板、局域网与 CORS 受控；新增 §4.5 检查点契约）
+- 代码基线：`v0.1.1`（M1-1~M1-6 全部落地：提交接口、身份登记、参数种子、课中检查点、教师看板、局域网与访问控制；自检 30 项）
 - 许可证：MIT
 
 ---
@@ -58,9 +58,9 @@
 | ✅ M1-1 | `POST /submit` 记录接口（v0.1.0 已实现）| 服务端能收 JSON 并落盘；同一学生同一步重复提交追加为多条（JSONL），不覆盖；坏 JSON 返回 400 且服务不崩 | `src/app_server.cj`、新增 `src/app_records.cj` |
 | ✅ M1-2 | 学号/班级标识（v0.1.0 已实现）| 首次进入要求填「班级+学号+姓名」，存本地并可改；所有提交带上；教师端可按班级筛选 | `web/app.js`、`web/index.html` |
 | ✅ M1-3 | 参数种子与防抄（v0.1.0 已实现）| 每人每实验一个 `seed`；`seed` 派生参数扰动；同一 `(sid, exp, seed, params)` 结果可复现；导出 JSON 与报告都记录 `seed` | 内核参数入口、`web/app.js` |
-| M1-4 | 课中检查点 | 指定步骤必须满足判据才允许「标记完成」，不满足给出重试提示并记录一次失败；判据来自内核指标，不写死在前端 | `web/app.js`、`src/app_guides.cj` |
-| M1-5 | 教师看板 | `?page=teacher` 可按班级/实验列出：已完成步骤数、指标达标与否、最近提交时间、耗时；可导出 CSV | 新增视图、`src/app_records.cj` |
-| M1-6 | 局域网与访问控制 | 「教师机起服务 + 学生机访问」可用；给出局域网地址与二维码；`Access-Control-Allow-Origin` 由 `*` 改为受控 | `src/app_server.cj`、README |
+| ✅ M1-4 | 课中检查点（v0.1.1 已实现）| 指定步骤必须满足判据才允许「标记完成」，不满足给出重试提示并记录一次失败；判据来自内核指标，不写死在前端 | `web/app.js`、`src/app_guides.cj`、新增 `src/app_check.cj` |
+| ✅ M1-5 | 教师看板（v0.1.1 已实现）| `?page=teacher` 可按班级/实验列出：已完成步骤数、指标达标与否、最近提交时间、耗时；可导出 CSV | 新增视图、新增 `src/app_board.cj`、`src/app_server.cj` |
+| ✅ M1-6 | 局域网与访问控制（v0.1.1 已实现，二维码待办）| 「教师机起服务 + 学生机访问」可用；给出局域网地址；`Access-Control-Allow-Origin` 由 `*` 改为受控 | `src/app_server.cj`、新增 `src/app_net.cj`、README |
 
 **M1-1/M1-2/M1-3 验收基线（v0.1.0 实测，回归时按此对齐）**
 
@@ -69,7 +69,16 @@
 - 身份：无 `localStorage['sigsyslab.who.v1']` 时首启强弹登记框（不可 Esc 关闭）；保存后顶栏显示「姓名 / 班级 · 学号」；导出 JSON 带 `student`。
 - 种子：`seed` 缺省取学号（非数字则 `FNV-1a` 取模 1e8）；扰动键 `FNV-1a(seed|exp|key)`；连续量最多 2 个、幅度 ≤ ±3%；离散量只有 `K` 挪 1 档；`duty/N/n/fs` 不扰动；`GET /api` 回传 `seed` 与实参 `params`；同一学号任意机器结果一致（自检 #24–#26）。
 
+**M1-4/M1-5/M1-6 验收基线（v0.1.1 实测，回归时按此对齐）**
+
+- 判据：15 条判据按「步号 → 内核指标」挂在 9 个实验上（signal 1/2、convolution 1/2、fourier 1/6、gibbs 2/3、filter 3、sampling 2、modulation 1、transform 3/4、state 2/8）；`GET /check?exp=&step=&<参数>&seed=` 返回 `{ok,exp,step,judged,pass,judge,metric,actual,msg}`。阈值只在内核，`guide.steps[i].judge` 只下发展示文本（如「最大超调量 ∈ [0.140, 0.240]」）。
+- 拦截：点「标记完成」先打 `/check`；`pass=false` 时按钮不置完成、判据块转红并给出「实测 0.251 高于上界 0.240」，同时 `POST /submit` 记一条 `verdict:"fail"`；`judged=false` 表示该步无自动判据（以图上现象为准）直接放行；内核不可达时明确提示「未自动核验」后放行，不假装核验过。
+- 看板：`/board` 输出 `classes`（data 下班级目录）、`exps`（该班实验目录）、`students/submits/passedSteps/stepTotal` 与 `rows[]{sid,name,pass,fail,submits,seed,steps[],total,first,last,minutes}`；按学号升序；坏行跳过；达标步按 `(sid,step)` 去重。`/export.csv` 列序固定为 §7 定义，带 UTF-8 BOM，班级名/姓名含逗号时按 CSV 规则加引号。
+- 访问控制：`detectLanIp()` 优先 `SIGSYSLAB_LAN`，否则扫 `ipconfig` 输出取第一个私有网段 IPv4（跳过 `127.` 与 `169.254.`，实测取到 `192.168.2.32`）；`serve` 启动打印「学生访问」地址与「教师看板」URL；`/board`、`/export.csv` 需 `?token=` 或 `X-SigSysLab-Token`（缺省 `teacher`，`SIGSYSLAB_TOKEN` 可覆盖），错口令 `403`；CORS 只反射 `localhost/127.0.0.1/[::1]` 与私有网段 Origin，其余不发 CORS 头；`OPTIONS` 预检同理，非可信 Origin 返回 403。
+
 M1 完成判据：一节课 40 人，全部能提交、教师能在大屏看到实时进度，课后能导出全班 CSV。
+
+> 遗留：M1-6 的「二维码」未做。纯仓颉实现 QR 编码并本机解码验证的成本高于本轮收益，先以「打印/复制局域网地址 + 学生手输」替代，二维码列入 M3-3「部署包与分发」一起做（届时可复用同一 LAN 探测函数）。
 
 
 
@@ -148,11 +157,41 @@ Content-Type: application/json; charset=utf-8
 ### 4.3 新增：教师看板与导出
 
 ```
-GET /board?class=<班级>&exp=<key>       → 每人每步的完成/达标/时间摘要
-GET /export.csv?class=<班级>&exp=<key>  → text/csv; charset=utf-8（带 BOM）
+GET /board?class=<班级>&exp=<key>&token=<教师口令>       → 每人每步的完成/达标/时间摘要
+GET /export.csv?class=<班级>&exp=<key>&token=<教师口令>  → text/csv; charset=utf-8（带 BOM）
+GET /netinfo                                            → 本机局域网地址与可访问 URL（不需口令）
 ```
 
-看板只读取记录，不写库；教师口令通过 `?token=` 或请求头传入，缺省值在 `启动.bat`/README 中说明，不改动学生侧。
+看板只读取记录，不写库；教师口令通过 `?token=` 或请求头 `X-SigSysLab-Token` 传入，缺省 `teacher`，可用环境变量 `SIGSYSLAB_TOKEN` 覆盖，不改动学生侧。
+
+`/board` 响应（字段只增不减）：
+
+```jsonc
+{
+  "ok": true, "class": "信号2301", "exp": "gibbs", "stepTotal": 5,
+  "classes": ["信号2301"], "exps": ["gibbs"],
+  "students": 1, "submits": 3, "passedSteps": 1,
+  "rows": [{ "sid": "2023010101", "name": "张三", "pass": 1, "fail": 1, "submits": 3,
+             "seed": 2023010101, "steps": [2], "total": 5,
+             "first": "2026-12-30T12:25:12+08:00", "last": "2026-12-30T12:25:29+08:00", "minutes": 0.3 }]
+}
+```
+
+### 4.5 新增：课中检查点
+
+```
+GET /check?exp=<key>&step=<n>&<参数名>=<值>&…&seed=<seed>
+```
+
+```jsonc
+{ "ok": true, "exp": "gibbs", "step": 2, "judged": true, "pass": false,
+  "judge": "最大超调量 ∈ [0.140, 0.240]", "metric": "最大超调量", "actual": "0.251",
+  "msg": "实测 0.251 高于上界 0.240（判据 最大超调量 ∈ [0.140, 0.240]）" }
+```
+
+- `judged=false` 表示该步没有硬判据（`pass` 恒为 `true`），前端按「以图上现象为准」放行。
+- 判据定义（阈值）只在 `src/app_guides.cj`，绝不下发到前端；前端只能用 `pass/actual/msg` 做提示。
+- `step` 越界返回 `{ok:false,error:"步骤超出范围"}`，未知实验返回 `{ok:false,error:"未知实验：…"}`。
 
 ### 4.4 不引入的东西
 
@@ -234,7 +273,7 @@ data/
 | --- | --- | --- |
 | 1 | `.\tools\build_assets.ps1` | 输出 `web_assets.cj 已生成：N 个资源` |
 | 2 | `cjpm build` | `cjpm build success`，0 warning |
-| 3 | `main.exe selftest` | `28 通过, 0 失败`（新增断言后数量同步增长） |
+| 3 | `main.exe selftest` | `30 通过, 0 失败`（新增断言后数量同步增长） |
 | 4 | `python scripts/verify_repo.py` | 全部 `[ OK ]`，末行「全部校验通过」 |
 | 5 | `.\tools\cdp_smoke.ps1` | 三视图切换无控制台报错 |
 | 6 | `.\tools\cdp_probe.ps1` | 1280×720 / 1920×1080 / 2560×1440 溢出量 = 0 |
@@ -281,7 +320,8 @@ data/
 
 ## 14. 待确认事项（需要教学侧决策）
 
-- 班级口令的强度与是否需要按实验轮换。
+- 班级口令的强度与是否需要按实验轮换（当前实现：单一口令，缺省 `teacher`，可用 `SIGSYSLAB_TOKEN` 覆盖，请求头 `X-SigSysLab-Token` 或 `?token=` 传递；按实验轮换只需在 `/board`、`/export.csv` 前加一层「实验级口令」校验）。
+- 教师看板是否需要「学生视角的历史记录回看」（当前看板只能汇总统计，不能点开某个学生看每步参数与截图）。
 - 课内必做/选做划分已按建议落地（见 §3 C2），如教学侧调整，只需改 `src/app_guides.cj` 里对应实验的 `gPlan` 与课内步数，前端无需改动。
 - 报告是否必须由平台生成（而非学生自己写），这决定 M2-3 的优先级。
 - 机房实际环境：Windows 版本、屏幕分辨率、是否有局域网与投影。

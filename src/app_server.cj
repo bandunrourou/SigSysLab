@@ -20,8 +20,14 @@ public func contentType(path: String): String {
     return "text/plain; charset=utf-8"
 }
 
-public func sendResponse(client: TcpSocket, status: String, ctype: String, body: Array<Byte>): Unit {
-    let head = "HTTP/1.1 ${status}\r\nContent-Type: ${ctype}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: *\r\nCache-Control: no-store\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n"
+// cors 为空串时不发 CORS 头（同源请求本来不需要）；只有本机/私有网段 Origin 会被反射
+public func sendResponse(client: TcpSocket, status: String, ctype: String, body: Array<Byte>,
+                         cors!: String = ""): Unit {
+    var head = "HTTP/1.1 ${status}\r\nContent-Type: ${ctype}\r\n"
+    if (cors.size > 0) {
+        head += "Access-Control-Allow-Origin: ${cors}\r\nAccess-Control-Allow-Headers: Content-Type, X-SigSysLab-Token\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+    }
+    head += "Cache-Control: no-store\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n"
     client.write(head.toArray())
     if (body.size > 0) { client.write(body) }
 }
@@ -69,7 +75,8 @@ func headerEnd(buf: ArrayList<Byte>): Int64 {
     return -1
 }
 
-public func handleConnection(sock: TcpSocket, webDir: String): Unit {
+public func handleConnection(sock: TcpSocket, webDir: String, lanIp: String, port: UInt16,
+                             token: String): Unit {
     try (client = sock) {
         let buf = Array<Byte>(16384, repeat: 0)
         var acc = ArrayList<Byte>()
@@ -133,10 +140,24 @@ public func handleConnection(sock: TcpSocket, webDir: String): Unit {
 
         // 学生提交实验记录（M1-1）
         let routeOnly = path.split("?")[0]
+        let cors = corsFor(headerValue(req, "origin:"))
+
+        // CORS 预检（M1-6）：必须排在所有路由之前，否则 /board 的口令校验会先把它挡成 403
+        if (method == "OPTIONS") {
+            if (cors.size > 0) {
+                sendResponse(client, "204 No Content", "text/plain; charset=utf-8",
+                             Array<Byte>(0, repeat: UInt8(0)), cors: cors)
+            } else {
+                sendResponse(client, "403 Forbidden", "application/json; charset=utf-8",
+                             "{\"ok\":false,\"error\":\"跨域来源未授权\"}".toArray())
+            }
+            return
+        }
+
         if (routeOnly == "/submit") {
             if (method != "POST") {
                 sendResponse(client, "405 Method Not Allowed", "application/json; charset=utf-8",
-                             "{\"ok\":false,\"error\":\"请用 POST\"}".toArray())
+                             "{\"ok\":false,\"error\":\"请用 POST\"}".toArray(), cors: cors)
                 return
             }
             var ip = "local"
@@ -149,7 +170,52 @@ public func handleConnection(sock: TcpSocket, webDir: String): Unit {
             } else {
                 "500 Internal Server Error"
             }
-            sendResponse(client, status, "application/json; charset=utf-8", out.toArray())
+            sendResponse(client, status, "application/json; charset=utf-8", out.toArray(), cors: cors)
+            return
+        }
+
+        // 课中检查点（M1-4）：判据在仓颉侧，前端只拿结论
+        if (routeOnly == "/check") {
+            var cq = ""
+            let cparts = path.split("?")
+            if (cparts.size >= 2) { cq = cparts[1] }
+            let cparams = Params(cq)
+            let cexp = pStr(cparams, "exp", "signal")
+            let cstep = pInt(cparams, "step", 0)
+            sendResponse(client, "200 OK", "application/json; charset=utf-8",
+                         checkStepJson(cexp, cparams, cstep).toArray(), cors: cors)
+            return
+        }
+
+        // 局域网访问信息（M1-6）
+        if (routeOnly == "/netinfo") {
+            sendResponse(client, "200 OK", "application/json; charset=utf-8",
+                         lanInfoJson(port, lanIp).toArray(), cors: cors)
+            return
+        }
+
+        // 教师看板与导出（M1-5）：需要教师口令（?token= 或 X-SigSysLab-Token 头）
+        if (routeOnly == "/board" || routeOnly == "/export.csv") {
+            var bq = ""
+            let bparts = path.split("?")
+            if (bparts.size >= 2) { bq = bparts[1] }
+            let bp = Params(bq)
+            var tk = pStr(bp, "token", "")
+            if (tk.size == 0) { tk = headerValue(req, "x-sigsyslab-token:") }
+            if (tk != token) {
+                sendResponse(client, "403 Forbidden", "application/json; charset=utf-8",
+                             "{\"ok\":false,\"error\":\"教师口令不正确\"}".toArray(), cors: cors)
+                return
+            }
+            let klass = pStr(bp, "class", "")
+            let bexp = pStr(bp, "exp", "")
+            if (routeOnly == "/board") {
+                sendResponse(client, "200 OK", "application/json; charset=utf-8",
+                             boardJson(dataDirOf(), klass, bexp).toArray(), cors: cors)
+            } else {
+                sendResponse(client, "200 OK", "text/csv; charset=utf-8",
+                             boardCsv(dataDirOf(), klass, bexp), cors: cors)
+            }
             return
         }
 
@@ -161,12 +227,12 @@ public func handleConnection(sock: TcpSocket, webDir: String): Unit {
             let exp = pStr(params, "exp", "signal")
             if (exp == "catalog") {
                 sendResponse(client, "200 OK", "application/json; charset=utf-8",
-                             guideCatalogJson().toArray())
+                             guideCatalogJson().toArray(), cors: cors)
                 return
             }
             let result = runExperiment(exp, params)
             sendResponse(client, "200 OK", "application/json; charset=utf-8",
-                         resultToJson(result).toArray())
+                         resultToJson(result).toArray(), cors: cors)
             return
         }
         let pq = path.split("?")
@@ -174,14 +240,14 @@ public func handleConnection(sock: TcpSocket, webDir: String): Unit {
         if (path == "/") { path = "/index.html" }
         if (path.contains("..")) {
             sendResponse(client, "403 Forbidden", "text/plain; charset=utf-8",
-                         "forbidden".toArray())
+                         "forbidden".toArray(), cors: cors)
             return
         }
         // 优先使用显式指定的外部目录（开发时便于热更新）
         if (webDir.size > 0) {
             try {
                 let data = File.readFrom(webDir + path)
-                sendResponse(client, "200 OK", contentType(path), data)
+                sendResponse(client, "200 OK", contentType(path), data, cors: cors)
                 return
             } catch (e: Exception) {}
         }
@@ -189,7 +255,7 @@ public func handleConnection(sock: TcpSocket, webDir: String): Unit {
         var embedded = false
         match (embeddedAsset(path)) {
             case Some(data) =>
-                sendResponse(client, "200 OK", contentType(path), data)
+                sendResponse(client, "200 OK", contentType(path), data, cors: cors)
                 embedded = true
             case None => ()
         }
@@ -199,12 +265,17 @@ public func handleConnection(sock: TcpSocket, webDir: String): Unit {
     }
 }
 
-public func startServer(port: UInt16, webDir: String): Unit {
-    try (server = TcpServerSocket(bindAt: port)) {
+public func startServer(port: UInt16, webDir: String): Unit {    try (server = TcpServerSocket(bindAt: port)) {
         server.bind()
+        let lanIp = detectLanIp()
+        let token = teacherToken()
         println("仓颉《信号与系统》虚拟仿真系统已启动")
         println("  实验服务: http://127.0.0.1:${port}/")
+        if (lanIp.size > 0) {
+            println("  学生访问: http://${lanIp}:${port}/（局域网内学生机打开此地址；可在 启动.bat 用 set SIGSYSLAB_LAN= 覆盖）")
+        }
         println("  仿真接口: http://127.0.0.1:${port}/api?exp=fourier&f=5&n=512")
+        println("  教师看板: http://127.0.0.1:${port}/?page=teacher&token=${token}")
         if (webDir.size > 0) {
             println("  静态目录: ${webDir}（优先，未命中则用内嵌资源）")
         } else {
@@ -212,7 +283,7 @@ public func startServer(port: UInt16, webDir: String): Unit {
         }
         while (true) {
             let c = server.accept()
-            spawn { handleConnection(c, webDir) }
+            spawn { handleConnection(c, webDir, lanIp, port, token) }
         }
     }
 }
