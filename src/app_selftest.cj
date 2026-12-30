@@ -2,6 +2,7 @@ package cjsim
 
 import std.math.*
 import std.collection.*
+import std.convert.*
 
 // ---------- 数值内核自检：保证仿真结果可信 ----------
 
@@ -238,6 +239,68 @@ public func runSelfTest(): Int64 {
         }
     }
     check("状态空间四视图与相平面速度场完整", e23 < 0.5, e23)
+
+    // 24. 参数种子可复现：同一 (sid, exp) 两次派生完全一致，且扰动幅度 ≤ ±3%（M1-3）
+    let sp1 = applySeed("gibbs", Params("duty=0.25&K=20&amp=1&freq=2"), 2023010101)
+    let sp2 = applySeed("gibbs", Params("duty=0.25&K=20&amp=1&freq=2"), 2023010101)
+    var e24 = 0.0
+    if (sp1.items.size != sp2.items.size || sp1.items.size != 4) { e24 += 1.0 }
+    var k24: Int64 = 0
+    while (k24 < sp1.items.size && k24 < sp2.items.size) {
+        if (sp1.items[k24][0] != sp2.items[k24][0] || sp1.items[k24][1] != sp2.items[k24][1]) { e24 += 1.0 }
+        k24 += 1
+    }
+    // 判据参数 duty 不允许被扰动；连续量 amp/freq 允许但幅度受限
+    if (sp1.items[0][1] != "0.25") { e24 += 1.0 }
+    match (Float64.tryParse(sp1.items[2][1])) {
+        case Some(v) => if (v < 0.97 || v > 1.03) { e24 += 1.0 }
+        case None => e24 += 1.0
+    }
+    // 不启用种子（seed=0）时参数原样返回
+    let sp0 = applySeed("gibbs", Params("duty=0.25&amp=1"), 0)
+    if (sp0.items[1][1] != "1") { e24 += 1.0 }
+    // 不同学号必须派生出不同参数（防抄）
+    let sp3 = applySeed("gibbs", Params("duty=0.25&K=20&amp=1&freq=2"), 2023010102)
+    if (sp3.items[2][1] == sp1.items[2][1] && sp3.items[3][1] == sp1.items[3][1]) { e24 += 1.0 }
+    check("参数种子可复现、幅度 ≤3%、判据参数不扰动", e24 < 0.5, e24)
+
+    // 25. 种子随结果下发：runExperiment 回传 seed 与实际生效参数（M1-3）
+    let rr25 = runExperiment("gibbs", Params("seed=2023010101&amp=1&freq=2&duty=0.25"))
+    var e25 = 0.0
+    if (rr25.seed != 2023010101) { e25 += 1.0 }
+    if (rr25.params.size < 3) { e25 += 1.0 }
+    var hasSeedKey = false
+    for (it in rr25.params) {
+        if (it[0] == "seed" || it[0] == "exp") { hasSeedKey = true }
+    }
+    if (hasSeedKey) { e25 += 1.0 }
+    check("运行结果回传 seed 与实际参数（不含 seed/exp 自身）", e25 < 0.5, e25)
+
+    // 26. 提交记录校验：缺字段/非法班级返回 400 语义，合法请求可解析（M1-1）
+    var e26 = 0.0
+    try {
+        let bad = parseRecord("{\"sid\":\"\",\"name\":\"张三\",\"class\":\"信号2301\",\"exp\":\"gibbs\",\"seed\":1,\"step\":1,\"verdict\":\"pass\"}")
+        if (validateRecord(bad) != "sid") { e26 += 1.0 }
+    } catch (e: Exception) {
+        e26 += 1.0
+    }
+    let good = parseRecord("{\"sid\":\"2023010101\",\"name\":\"张三\",\"class\":\"信号2301\",\"exp\":\"gibbs\",\"seed\":2023010101,\"step\":5,\"params\":{\"duty\":\"0.25\"},\"metrics\":[{\"k\":\"最大超调量\",\"v\":0.184}],\"verdict\":\"pass\",\"ts\":\"2026-12-30T09:12:33+08:00\"}")
+    if (validateRecord(good) != "") { e26 += 1.0 }
+    if (good.params.size != 1 || good.metrics.size != 1 || good.step != 5) { e26 += 1.0 }
+    if (abs(good.metrics[0][1] - 0.184) > 1.0e-9) { e26 += 1.0 }
+    // 非法实验名、路径穿越的班级名都必须被拒
+    let badExp = parseRecord("{\"sid\":\"1\",\"name\":\"a\",\"class\":\"c\",\"exp\":\"nope\",\"seed\":1,\"step\":1,\"verdict\":\"pass\"}")
+    if (validateRecord(badExp) != "exp") { e26 += 1.0 }
+    let badCls = parseRecord("{\"sid\":\"1\",\"name\":\"a\",\"class\":\"../etc\",\"exp\":\"gibbs\",\"seed\":1,\"step\":1,\"verdict\":\"pass\"}")
+    if (validateRecord(badCls) != "class") { e26 += 1.0 }
+    var badJson = false
+    try {
+        let _ = parseRecord("{\"sid\":")
+    } catch (e: Exception) {
+        badJson = true
+    }
+    if (!badJson) { e26 += 1.0 }
+    check("提交记录解析与校验（坏 JSON / 非法实验 / 路径穿越被拒）", e26 < 0.5, e26)
 
     println("=== 结果: ${gPass} 通过, ${gFail} 失败 ===")
     return gFail

@@ -164,6 +164,24 @@ public func fmtNum(x: Float64): String {
     return "${x}"
 }
 
+// 3 位小数：图例、边界标注这类位置用，比 fmtNum 的 6 位更紧凑
+public func fmt3(x: Float64): String {
+    var t = x
+    var sign = ""
+    if (t != t) { t = 0.0 }
+    if (t < 0.0) {
+        t = -t
+        sign = "-"
+    }
+    let milli = Int64(t * 1000.0 + 0.5)
+    let ip = milli / 1000
+    var fs = "${milli % 1000}"
+    while (fs.size < 3) {
+        fs = "0" + fs
+    }
+    return "${sign}${ip}.${fs}"
+}
+
 // 大数组专用：直接往字节缓冲里写定点 5 位小数（去尾随 0），不做字符串插值
 public func putNum(buf: Array<Byte>, start: Int64, x: Float64): Int64 {
     var k = start

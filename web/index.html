@@ -44,6 +44,9 @@
 
     <div class="top-right">
       <span class="engine" id="statusBox"><i class="led" id="statusDot"></i><b id="statusText">正在连接仓颉内核…</b></span>
+      <button class="who-chip" id="btnWho" title="点击登记或修改班级 / 学号 / 姓名">
+        <b id="whoName">未登记</b><span id="whoMeta">班级 · 学号</span>
+      </button>
       <button class="btn ghost sm" id="btnHelp">使用帮助</button>
     </div>
   </header>
@@ -85,7 +88,7 @@
               <div class="kpi"><b>9</b><span>仿真实验</span></div>
               <div class="kpi"><b id="kpiSteps">—</b><span>引导步骤</span></div>
               <div class="kpi"><b id="kpiMinutes">—</b><span>建议学时（分钟）</span></div>
-              <div class="kpi"><b>25</b><span>内核自检项</span></div>
+              <div class="kpi"><b>28</b><span>内核自检项</span></div>
             </div>
           </div>
 
@@ -120,6 +123,7 @@
             <h1 id="docTitle">实验01 · 典型信号与基本运算</h1>
             <p id="docDesc">载入中…</p>
             <div class="chips">
+              <span class="chip track" id="docTrack">课内必做</span>
               <span class="chip" id="docLevel">难度：—</span>
               <span class="chip" id="docMinutes">建议时长：—</span>
               <span class="chip" id="docStepCount">— 个引导步骤</span>
@@ -171,6 +175,10 @@
           </div>
 
           <aside class="doc-side">
+            <article class="panel tint-pre">
+              <div class="panel-head"><h2>课前自测</h2><span class="hint"><b id="preScore">0</b>/3 已答对</span></div>
+              <div class="panel-body"><div class="pretest" id="pretest"></div></div>
+            </article>
             <article class="panel">
               <div class="panel-head"><h2>参数速查</h2><span class="hint"><b id="cntParams">0</b> 项</span></div>
               <div class="panel-body"><div class="params-doc" id="paramDoc"></div></div>
@@ -202,6 +210,8 @@
           </div>
           <div class="bh-tools">
             <span class="engine-tag" id="engineTag">引擎响应：—</span>
+            <span class="engine-tag seed-tag" id="seedTag" title="按学号派生的个体化参数扰动（连续量 ≤ ±3%）">种子 —</span>
+            <span class="engine-tag submit-tag" id="submitTag" hidden>记录已提交</span>
             <button class="btn ghost sm" id="btnSimDoc">讲义</button>
             <button class="btn ghost sm" id="btnShot">保存图片</button>
             <button class="btn ghost sm" id="btnExport">导出 JSON</button>
@@ -263,6 +273,7 @@
             </div>
             <div class="guide-bar"><i id="guideBar"></i></div>
             <div class="step-rail" id="stepStrip"></div>
+            <p class="core-hint" id="coreHint"></p>
             <div class="step-panel">
               <div class="step-head"><span class="step-no" id="stepNo">01</span><span class="step-title" id="stepTitle">载入中…</span></div>
               <p class="step-text" id="stepText"></p>
@@ -318,6 +329,30 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- ============ 身份登记（M1-2：班级 / 学号 / 姓名） ============ -->
+<div class="modal-mask" id="whoModal" hidden>
+  <div class="modal who-modal" role="dialog" aria-modal="true" aria-labelledby="whoTitle">
+    <div class="modal-head">
+      <b id="whoTitle">登记班级 · 学号 · 姓名</b>
+      <span class="hint">首次使用必填，之后点右上角随时修改</span>
+    </div>
+    <div class="modal-body">
+      <p class="lead-text">实验记录按「班级 / 实验 / 学号」归档，教师端按班级汇总。信息只存在本机与教学服务器，不上传云端。</p>
+      <div class="who-form">
+        <label class="fld"><span>班级</span><input id="whoCls" maxlength="20" placeholder="如 信号2301" autocomplete="off"></label>
+        <label class="fld"><span>学号</span><input id="whoSid" maxlength="20" placeholder="如 2023010101" autocomplete="off"></label>
+        <label class="fld"><span>姓名</span><input id="whoNameInput" maxlength="20" placeholder="如 张三" autocomplete="off"></label>
+      </div>
+      <p class="who-note" id="whoErr" hidden></p>
+    </div>
+    <div class="modal-foot">
+      <span class="credit">学号同时用来派生参数种子（同一学号结果可复现）</span>
+      <div class="grow"></div>
+      <button class="btn primary" id="btnWhoSave">保存并进入</button>
+    </div>
+  </div>
+</div>
 
 <script src="labs.js"></script>
 <script src="charts.js"></script>

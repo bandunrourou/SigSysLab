@@ -14,3 +14,6 @@ __pycache__/
 src/*.dll
 tools/_extracted/
 
+# 学生提交记录（M1-1：data/<班级>/<exp>/<学号>.jsonl）
+/data/
+data/

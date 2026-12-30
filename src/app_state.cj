@@ -28,11 +28,11 @@ public func stateView(p: Params): String {
 }
 
 public func stateFormula(s: StateSys): String {
-    return "H(s)=(${fmtNum(s.b1)}s+${fmtNum(s.b0)})/(s²+${fmtNum(s.a1)}s+${fmtNum(s.a0)})；能控标准型 A=[[0,1],[-a₀,-a₁]], B=[0,1]ᵀ, C=[b₀,b₁], D=0"
+    return "H(s)=(${fmt3(s.b1)}s+${fmt3(s.b0)})/(s²+${fmt3(s.a1)}s+${fmt3(s.a0)})；能控标准型 A=[[0,1],[-a₀,-a₁]], B=[0,1]ᵀ, C=[b₀,b₁], D=0"
 }
 
 public func stateNote(s: StateSys, view: String): String {
-    let base = "【状态空间描述】${stateFormula(s)}。ẋ₁=x₂，ẋ₂=-a₀x₁-a₁x₂+u，y=b₀x₁+b₁x₂。A 的特征值 ${sEigText(s)} 就是 H(s) 的极点；阻尼比 ζ=a₁/(2√a₀)=${fmtNum(sZeta(s))}，自然频率 ωₙ=√a₀=${fmtNum(sOmegaN(s))}。"
+    let base = "【状态空间描述】${stateFormula(s)}。ẋ₁=x₂，ẋ₂=-a₀x₁-a₁x₂+u，y=b₀x₁+b₁x₂。A 的特征值 ${sEigText(s)} 就是 H(s) 的极点；阻尼比 ζ=a₁/(2√a₀)=${fmt3(sZeta(s))}，自然频率 ωₙ=√a₀=${fmt3(sOmegaN(s))}。"
     if (view == "traj") {
         return base + "相平面把时间隐藏掉：每个点是 (x₁,x₂)，整条曲线是状态点的运动轨迹，背景颜色是 |ẋ|（运动快慢），原点是无输入时的平衡点。轨迹形状由特征值决定，与 B、C 无关。"
     }
@@ -74,8 +74,10 @@ public func expState(p: Params): SimResult {
         addSeries(r, "状态 x₁(t)", run.t, run.x1, "line", C_BLUE)
         addSeries(r, "状态 x₂(t)", run.t, run.x2, "line", C_ORANGE)
         addSeries(r, "输出 y(t)=b₀x₁+b₁x₂", run.t, run.y, "line", C_GREEN)
-        let halfX = maxF(1.5, 1.35 * maxF(abs(x10), sPeak(run.x1)))
-        let halfY = maxF(1.5, 1.35 * maxF(abs(x20), sPeak(run.x2)))
+        // 相平面用正方形视窗：前端按 1:1 像素比例绘制，x/y 半径不等会把相图挤成窄条
+        let half = maxF(1.5, 1.35 * maxF(maxF(abs(x10), sPeak(run.x1)), maxF(abs(x20), sPeak(run.x2))))
+        let halfX = half
+        let halfY = half
         let fld = sPhaseField(s, k0, k1, halfX, halfY, maxF(20.0, 8.0 * maxF(halfX, halfY)))
         addHeat(r, "相平面速度场 |ẋ|", fld)
         addSeries(r, "状态轨迹 (x₁,x₂)", run.x1, run.x2, "traj", C_RED, panel: 1)
@@ -188,9 +190,9 @@ public func expState(p: Params): SimResult {
         addMetric(r, "闭环响应峰值", sPeak(close.y))
         let detO = sObservability(s)
         if (abs(detO) < 0.5) {
-            addHint(r, "能观矩阵行列式≈0：H(s) 的零点 ${fmtNum(sZero(s))} 与某个极点对消，该模态被隐藏——输入输出描述会「少一个状态」，正是状态空间描述优于传递函数之处。")
+            addHint(r, "能观矩阵行列式≈0：H(s) 的零点 ${fmt3(sZero(s))} 与某个极点对消，该模态被隐藏——输入输出描述会「少一个状态」，正是状态空间描述优于传递函数之处。")
         } else {
-            addHint(r, "能控矩阵 det=-1≠0（能控标准型必能控），能观矩阵 det=${fmtNum(detO)}≠0，系统既能控又能观；此时状态反馈可任意配置闭环极点。")
+            addHint(r, "能控矩阵 det=-1≠0（能控标准型必能控），能观矩阵 det=${fmt3(detO)}≠0，系统既能控又能观；此时状态反馈可任意配置闭环极点。")
         }
         addHint(r, "本视图为初态归零的阶跃响应，专门对比开环/闭环的动态品质（超调、调节时间）；闭环特征多项式为 s²+(a₁+k₁)s+(a₀+k₀)，k₁ 主要调阻尼（实部），k₀ 主要调刚度（虚部/ωₙ）。")
         addHint(r, "由期望多项式 s²+a₁ᵈs+a₀ᵈ 反算 K：k₀=a₀ᵈ-a₀，k₁=a₁ᵈ-a₁；例如想要 ζ=0.7、ωₙ=5，取 a₁ᵈ=7、a₀ᵈ=25。")

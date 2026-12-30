@@ -248,9 +248,12 @@
 
   function drawField(st, env, heat) {
     var ctx = env.ctx, W = env.W, H = env.H;
-    var pad = { l: 58, r: 18, t: 16, b: 50 };
+    // 画布越矮，留给刻度的边距越小，否则矮屏（1280×720）会把绘图区压到 0
+    var pad = { l: 58, r: 18, t: 12, b: 42 };
+    if (H < 190) pad = { l: 42, r: 10, t: 6, b: 32 };
+    else if (H < 250) pad = { l: 50, r: 14, t: 10, b: 34 };
     var pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
-    if (pw < 40 || ph < 40) return;
+    if (pw < 24 || ph < 24) return;
 
     // 右侧固定留出色阶条的排水沟，避免色阶压在数据上
     var GUT = 80;
@@ -260,22 +263,15 @@
     var den = Math.log1p(cap);
     var gx0 = heat.gx0, gx1 = heat.gx1, gy0 = heat.gy0, gy1 = heat.gy1;
 
-    // 复平面/相平面：保持等比例，圆看起来才是圆（画布太矮时等比例会让图缩成一团，直接铺满）
-    if (st.cfg.aspectEqual && gy1 > gy0 && ph >= 150) {
-      var dataAspect = (gx1 - gx0) / (gy1 - gy0);
-      var availAspect = pw / ph;
-      // 数据本身过于细长时不再强制等比例，否则图会被压成细条
-      if (dataAspect >= 0.55 && dataAspect <= 1.8) {
-        if (dataAspect > availAspect) {
-          var newPh = pw / dataAspect;
-          pad.t += (ph - newPh) / 2;
-          ph = newPh;
-        } else {
-          // 高度用满、宽度按比例收窄，右侧留白交给色阶条
-          pw = ph * dataAspect;
-        }
-        if (pw < 40 || ph < 40) return;
-      }
+    // 复平面/相平面：x、y 用同一个像素/单位比例，单位圆与 ROC 圆才是正圆。
+    // 做法是“取较小的缩放比、把绘图区缩成等比方框并居中”，宁可两侧留白，也不拉伸坐标。
+    if (st.cfg.aspectEqual && gy1 > gy0 && gx1 > gx0) {
+      var spanX = gx1 - gx0, spanY = gy1 - gy0;
+      var s = Math.min(pw / spanX, ph / spanY);
+      var bw = spanX * s, bh = spanY * s;
+      pad.l += (pw - bw) / 2;
+      pad.t += (ph - bh) / 2;
+      pw = bw; ph = bh;
     }
 
     // 离屏逐像素生成热力图（grid 按图像行序：row=0 对应 gy1）
@@ -307,7 +303,8 @@
     var axisX = (gx0 <= 0 && gx1 >= 0) ? X(0) : pad.l;
 
     // 参考网格（白色半透明，叠在热力图上可读）
-    var tx = niceTicks(gx0, gx1, 7);
+    // 等比例绘制后绘图区可能很窄，刻度数必须跟着宽度走，否则标签会叠在一起
+    var tx = niceTicks(gx0, gx1, Math.max(3, Math.min(7, Math.round(pw / 44))));
     var ty = niceTicks(gy0, gy1, Math.max(2, Math.min(6, Math.round(ph / 34))));
     ctx.font = '11px ' + FONT;
     ctx.lineWidth = 1;
@@ -317,7 +314,7 @@
       var yy = Y(v);
       if (yy < pad.t - 1 || yy > H - pad.b + 1) return;
       ctx.strokeStyle = 'rgba(255,255,255,.34)';
-      ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(W - pad.r, yy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(pad.l + pw, yy); ctx.stroke();
       var label = fmtTick(v, ty.step);
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(label, pad.l - 8, yy);
       ctx.lineWidth = 1; ctx.fillStyle = '#0b1220'; ctx.fillText(label, pad.l - 8, yy);
@@ -330,15 +327,15 @@
       ctx.strokeStyle = 'rgba(255,255,255,.26)';
       ctx.beginPath(); ctx.moveTo(xx, pad.t); ctx.lineTo(xx, H - pad.b); ctx.stroke();
       var label = fmtTick(v, tx.step);
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(label, xx, H - pad.b + 7);
-      ctx.lineWidth = 1; ctx.fillStyle = '#0b1220'; ctx.fillText(label, xx, H - pad.b + 7);
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(label, xx, H - pad.b + 4);
+      ctx.lineWidth = 1; ctx.fillStyle = '#0b1220'; ctx.fillText(label, xx, H - pad.b + 4);
     });
 
     // 轴
     ctx.strokeStyle = 'rgba(15,23,42,.45)'; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.moveTo(axisX, pad.t); ctx.lineTo(axisX, H - pad.b); ctx.stroke();
     ctx.strokeStyle = 'rgba(15,23,42,.28)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(pad.l, H - pad.b); ctx.lineTo(W - pad.r, H - pad.b); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pad.l, H - pad.b); ctx.lineTo(pad.l + pw, H - pad.b); ctx.stroke();
     ctx.strokeStyle = 'rgba(15,23,42,.22)';
     ctx.strokeRect(pad.l + .5, pad.t + .5, pw - 1, ph - 1);
 
@@ -391,8 +388,21 @@
         labelOnField(ctx, '|z|=1', X(0) + 6, Y(1) - 9, 'left');
       } else if (s.style === 'roccircle') {
         var rr = s.x[0];
+        var rr2 = (s.x.length > 1 ? s.x[1] : 0);
         var maxR = Math.max(gx1 - gx0, gy1 - gy0);
-        if (rr > 0.001 && rr < maxR) {
+        var band = rr2 > rr + 0.002 && rr2 < maxR;   // 环带 ROC：r < |z| < 1/r
+        if (band) {
+          // 环带 ROC：两层圆之间填浅绿，两条边界都描虚线
+          ctx.beginPath();
+          ctx.ellipse(X(0), Y(0), rx(rr2), ry(rr2), 0, 0, 6.2832, false);
+          ctx.ellipse(X(0), Y(0), rx(rr), ry(rr), 0, 0, 6.2832, true);
+          ctx.fillStyle = 'rgba(5,150,105,.13)';
+          ctx.fill('evenodd');
+          ctx.setLineDash([5, 4]); ctx.strokeStyle = '#059669'; ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.ellipse(X(0), Y(0), rx(rr2), ry(rr2), 0, 0, 6.2832); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(X(0), Y(0), rx(rr), ry(rr), 0, 0, 6.2832); ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (rr > 0.001 && rr < maxR) {
           // ROC = 圆外区域：先铺一层浅绿（环形填充），再画边界圆
           ctx.beginPath();
           ctx.rect(pad.l, pad.t, pw, ph);
@@ -427,8 +437,8 @@
     ctx.fillStyle = 'rgba(11,18,32,.92)';
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     var xlab = st.cfg.xlabel || '';
-    ctx.strokeText(xlab, pad.l + pw / 2, H - 6);
-    ctx.fillText(xlab, pad.l + pw / 2, H - 6);
+    ctx.strokeText(xlab, pad.l + pw / 2, H - 2);
+    ctx.fillText(xlab, pad.l + pw / 2, H - 2);
     ctx.save();
     ctx.translate(13, H - pad.b - 6);
     ctx.rotate(-Math.PI / 2);
@@ -440,7 +450,9 @@
 
     var cLabel = st.cfg.heatLabel || '数值';
     if ((W - pad.r) - (pad.l + pw) >= 58) {
-      drawColorbarV(ctx, pad.l + pw + 16, pad.t + 14, Math.max(56, ph - 34), cap, cLabel);
+      var cbx = Math.min(pad.l + pw + 16, W - pad.r - 88);
+      var cby = Math.max(pad.t + 26, 44);
+      drawColorbarV(ctx, cbx, cby, Math.min(Math.max(48, ph - 40), H - cby - 12), cap, cLabel);
     } else {
       drawColorbar(ctx, pad.l + pw - 106, pad.t + 26, 96, cap, cLabel);
     }

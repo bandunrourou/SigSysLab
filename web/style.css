@@ -536,10 +536,11 @@ ul { margin: 0; padding: 0; list-style: none; }
 .pr-x { font-family: var(--mono); font-size: 10.6px; color: var(--muted); margin-bottom: 3px; }
 .pr-row { display: flex; align-items: center; gap: 6px; }
 .pr-row i { width: 8px; height: 8px; border-radius: 2px; flex: 0 0 auto; }
-.pr-name { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 108px; }
-.pr-mean { font-family: var(--mono); font-size: 10px; color: var(--muted); white-space: nowrap; opacity: .85; }
+/* 名称可压缩省略，均值靠右贴近数值，数值不再被挤出换行 */
+.pr-name { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 108px; min-width: 0; flex: 0 1 auto; }
+.pr-mean { font-family: var(--mono); font-size: 10px; color: var(--muted); white-space: nowrap; opacity: .85; margin-left: auto; }
 .pr-dc { margin-top: 4px; padding-top: 4px; border-top: 1px dashed rgba(15, 23, 42, .16); font-family: var(--mono); font-size: 10.2px; color: var(--ink-2); white-space: nowrap; }
-.pr-row b { margin-left: auto; font-family: var(--mono); font-size: 11px; }
+.pr-row b { margin-left: 8px; flex: 0 0 auto; font-family: var(--mono); font-size: 11px; }
 
 .metric-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .metric {
@@ -886,7 +887,12 @@ ul { margin: 0; padding: 0; list-style: none; }
 #viewSim .chart { flex: 1 1 0; min-height: 0; overflow: hidden; }
 #viewSim #mainCard { flex: 1.25 1 0; }
 #viewSim #subCard { flex: 1 1 0; }
-#viewSim #subCard.field { flex: 1.7 1 0; }
+#viewSim #subCard.field { flex: 1.85 1 0; }
+/* 矮屏（1280×720 等）把高度优先让给热力图卡，否则等比例绘制区会被压没 */
+@media (max-height: 840px) {
+  #viewSim #subCard.field { flex: 2.5 1 0; }
+  #viewSim #subCard.field .canvas-wrap { min-height: 108px; }
+}
 #viewSim .chart .canvas-wrap { height: auto; flex: 1 1 auto; min-height: 82px; }
 #viewSim .canvas-wrap { min-height: 0; }
 #viewSim .chart-head { flex: 0 0 auto; padding: 7px 12px 4px; }
@@ -1037,10 +1043,65 @@ ul { margin: 0; padding: 0; list-style: none; }
 #viewDoc .params-doc { gap: 5px; }
 #viewDoc .pd-row { grid-template-columns: 84px minmax(0, 1fr); gap: 7px; }
 #viewDoc .pd-row code { font-size: 10.4px; padding: 1px 5px; }
-#viewDoc .pd-row span { font-size: 11.1px; line-height: 1.5; }
-#viewDoc .qa { gap: 5px; }
+#viewDoc .pd-row span { font-size: 11.1px; line-height: 1.5; }#viewDoc .qa { gap: 5px; }
 #viewDoc .qa-item summary { padding: 6px 10px; padding-right: 24px; font-size: 11.6px; }
 #viewDoc .qa-item p { font-size: 11.2px; line-height: 1.6; }
+
+/* =============================================================================
+ * 10.5 课内/课后分级与课前自测
+ * ============================================================================= */
+
+/* 左侧实验栏的「必做」角标 */
+.ni-tag {
+  display: inline-block; margin-right: 5px; padding: 0 5px;
+  font-size: 9.6px; font-weight: 700; line-height: 1.5; letter-spacing: .02em;
+  color: #7c2d12; background: #ffedd5; border: 1px solid #fed7aa; border-radius: 5px;
+  vertical-align: 1px;
+}
+
+/* 讲义标题下的分组标签 */
+.chip.track { background: #fff7ed; border-color: #fed7aa; color: #9a3412; font-weight: 600; }
+
+/* 课前自测面板：紫罗兰语义色，与讲解/判据/误区区分开 */
+#viewDoc .tint-pre { background: linear-gradient(180deg, #fdfcff, #f6f3ff); border-color: #e4dcfb; }
+#viewDoc .tint-pre .panel-head h2::before { background: #7c3aed; }
+#viewDoc .tint-pre .panel-body { padding: 9px 12px 10px; }
+
+/* 课前自测：放在右栏首位，紧凑排版以免压缩整页缩放 */
+#viewDoc .pre-panel .panel-body { padding: 8px 11px 9px; }
+#viewDoc .pre-t { font-size: 11.6px; line-height: 1.45; }
+#viewDoc .pre-opt { font-size: 10.6px; padding: 1px 7px; }
+#viewDoc .pre-why { font-size: 10.6px; line-height: 1.5; }
+
+.pretest { display: flex; flex-direction: column; gap: 6px; }
+.pre-q + .pre-q { border-top: 1px dashed var(--line); padding-top: 6px; }
+.pre-t { font-size: 11.4px; line-height: 1.42; color: var(--ink-2); font-weight: 560; }
+.pre-opts { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.pre-opt {
+  font: inherit; font-size: 10.4px; line-height: 1.3; padding: 1px 6px;
+  color: var(--ink-2); background: #fff; border: 1px solid var(--line-2);
+  border-radius: 999px; cursor: pointer; transition: background .12s, border-color .12s, color .12s;
+}
+.pre-opt:hover { border-color: #c4b5fd; color: #6d28d9; }
+.pre-opt.right { background: #ecfdf5; border-color: #bfe6d3; color: #047857; font-weight: 600; }
+.pre-opt.wrong { background: #fef2f2; border-color: #f6cccc; color: #b91c1c; }
+.pre-why { margin-top: 5px; font-size: 10.8px; line-height: 1.55; color: var(--muted); }
+.pre-empty { font-size: 11px; color: var(--faint); }
+
+/* 仿真台引导条：课内步与课后步区分 */
+.step-dot.extra { opacity: .55; border-style: dashed; }
+.step-dot.extra.current { opacity: 1; border-style: solid; }
+.core-hint {
+  margin: 4px 0 2px; font-size: 10.6px; line-height: 1.5; color: var(--faint);
+}
+.step-tag {
+  display: inline-block; margin-left: 6px; padding: 0 5px;
+  font-size: 9.8px; font-weight: 700; line-height: 1.6; vertical-align: 2px;
+  color: #9a3412; background: #fff3e6; border: 1px solid #fbd8b5; border-radius: 5px;
+}
+
+/* 矮屏下「内核观察提示」常差几像素越界：收掉底部留白即可，不必再缩字号 */
+#viewSim .hints .panel-body { padding-bottom: 4px; }
 
 /* =============================================================================
  * 11. 总览页 hero 版式：文案与 KPI 作为一个整体居中，右图等高铺满
@@ -1140,3 +1201,42 @@ ul { margin: 0; padding: 0; list-style: none; }
   #viewSim .metric-strip { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 5px; }
   #viewSim .metric { padding: 4px 7px; }
 }
+/* =============================================================================
+ * 10.6 身份登记、参数种子与记录提交（M1-1 / M1-2 / M1-3）
+ * ============================================================================= */
+
+/* 顶栏「班级 · 学号」小卡片 */
+.who-chip {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  gap: 0; padding: 3px 10px; min-width: 92px;
+  background: var(--surface); border: 1px solid var(--line-2); border-radius: 9px;
+  cursor: pointer; line-height: 1.3; text-align: left;
+}
+.who-chip b { font-size: 11.6px; font-weight: 700; color: var(--ink-2); }
+.who-chip span { font-size: 9.8px; color: var(--muted); }
+.who-chip:hover { border-color: #bfd4f5; }
+.who-chip.on b { color: var(--ink); }
+.who-chip.on span { font-family: var(--mono); }
+
+/* 身份弹窗表单 */
+.who-modal { width: min(460px, calc(100vw - 40px)); }
+.who-form { display: grid; gap: 9px; margin-top: 10px; }
+.who-form .fld { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; }
+.who-form .fld span { font-size: 11.6px; color: var(--ink-2); }
+.who-form .fld input {
+  width: 100%; padding: 6px 9px; font-size: 12.4px; color: var(--ink);
+  background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 8px;
+}
+.who-form .fld input:focus { outline: none; border-color: #93b4ef; background: #fff; }
+.who-note { margin-top: 8px; font-size: 10.6px; color: #b42318; }
+.who-modal .modal-foot .credit { font-size: 10px; }
+
+/* 仿真台头部：种子与提交状态 */
+.seed-tag { font-family: var(--mono); }
+.submit-tag.ok { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }
+.submit-tag.wait { color: #b45309; background: #fffbeb; border-color: #fde68a; }
+.submit-tag.bad { color: #b42318; background: #fef2f2; border-color: #fecaca; }
+
+/* 种子生效时给标签加一个提示点 */
+.seed-tag.adj { color: #b45309; background: #fffbeb; border-color: #fde68a; }
+.seed-tag.adj::after { content: " *"; font-family: var(--font, inherit); }

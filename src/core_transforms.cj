@@ -88,7 +88,7 @@ public func ltPZ(key: String, a: Float64, f0: Float64): PZ {
     if (key == "exp") {
         poles.add(cx(-a, 0.0))
         lo = -a
-        text = "Re(s) > -a = ${fmtNum(-a)}"
+        text = "Re(s) > -a = ${fmt3(-a)}"
     } else if (key == "rect") {
         text = "整个 s 平面（有限时长信号，X(s) 为整函数）"
         lo = -6.0
@@ -97,12 +97,12 @@ public func ltPZ(key: String, a: Float64, f0: Float64): PZ {
         poles.add(cx(a, 0.0))
         lo = -a
         hi = a
-        text = "-a < Re(s) < a（带状 ROC，${fmtNum(-a)} ~ ${fmtNum(a)}）"
+        text = "-a < Re(s) < a（带状 ROC，${fmt3(-a)} ~ ${fmt3(a)}）"
     } else if (key == "dsin") {
         poles.add(cx(-a, -w0))
         poles.add(cx(-a, w0))
         lo = -a
-        text = "Re(s) > -a = ${fmtNum(-a)}"
+        text = "Re(s) > -a = ${fmt3(-a)}"
     }
     return PZ(cxArray(poles), cxArray(zeros), lo, hi, text)
 }
@@ -120,7 +120,7 @@ public func ztPZ(key: String, a: Float64, tau: Float64, f0: Float64, t: Float64)
         poles.add(cx(r, 0.0))
         zeros.add(cZero())
         lo = r
-        text = "|z| > r = ${fmtNum(r)}"
+        text = "|z| > r = ${fmt3(r)}"
     } else if (key == "rect") {
         var k: Int64 = 1
         while (k < m) {
@@ -136,13 +136,13 @@ public func ztPZ(key: String, a: Float64, tau: Float64, f0: Float64, t: Float64)
         zeros.add(cZero())
         lo = r
         hi = 1.0 / r
-        text = "r < |z| < 1/r（${fmtNum(r)} ~ ${fmtNum(1.0 / r)}）"
+        text = "r < |z| < 1/r（${fmt3(r)} ~ ${fmt3(1.0 / r)}）"
     } else if (key == "dsin") {
         poles.add(cPolar(r, om0))
         poles.add(cPolar(r, -om0))
         zeros.add(cZero())
         lo = r
-        text = "|z| > r = ${fmtNum(r)}"
+        text = "|z| > r = ${fmt3(r)}"
     }
     return PZ(cxArray(poles), cxArray(zeros), lo, hi, text)
 }
@@ -286,11 +286,17 @@ public struct Field {
 
 public func sPlaneField(key: String, a: Float64, tau: Float64, f0: Float64): Field {
     var f = Field()
-    let w0 = CJ_TWO_PI * f0
-    let gx1 = maxF(4.0, a + 2.0)
+    let pz = ltPZ(key, a, f0)
+    // s 平面取正方形视窗：前端按 1:1 像素比例绘制，坐标范围不等比会把极点圈压成细条。
+    // 半宽取极点坐标极值的 1.25 倍，保证共轭极点（如衰减正弦的 ω=±2πf₀）始终落在视窗内。
+    var ext = maxF(3.0, a + 1.6)
+    for (p in pz.poles) {
+        ext = maxF(ext, 1.25 * maxF(abs(p.re), abs(p.im)))
+    }
+    let gx1 = ext
     f.gx0 = -gx1
     f.gx1 = gx1
-    let gy1 = maxF(12.0, 1.6 * w0)
+    let gy1 = gx1
     f.gy0 = -gy1
     f.gy1 = gy1
     f.nx = FIELD_NX
@@ -310,7 +316,6 @@ public func sPlaneField(key: String, a: Float64, tau: Float64, f0: Float64): Fie
         row += 1
     }
     // 极点处 |X|→∞：把最近的网格单元直接标为上限，形成清晰亮斑
-    let pz = ltPZ(key, a, f0)
     for (p in pz.poles) {
         let col = Int64(round((p.re - f.gx0) / (f.gx1 - f.gx0) * Float64(f.nx - 1)))
         let row2 = Int64(round((f.gy1 - p.im) / (f.gy1 - f.gy0) * Float64(f.ny - 1)))

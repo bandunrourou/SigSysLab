@@ -442,8 +442,17 @@ public func expModulation(p: Params): SimResult {
 }
 
 public func runExperiment(exp: String, p: Params): SimResult {
-    var r = dispatchExperiment(exp, p)
+    // M1-3：按 seed 派生个体化参数（纯函数，可复现），再把实际生效值写回结果
+    let seed = pInt(p, "seed", 0)
+    let actual = applySeed(exp, p, seed)
+    var r = dispatchExperiment(exp, actual)
     r.exp = exp
+    r.seed = seed
+    for (it in actual.items) {
+        if (it[0] != "exp" && it[0] != "seed") {
+            r.params.add(it)
+        }
+    }
     return r
 }
 

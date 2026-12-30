@@ -105,21 +105,30 @@ public func expTransform(p: Params): SimResult {
         yr[0] = fld.gy0
         yr[1] = fld.gy1
         addSeries(r, "虚轴 jω（FT 切面）", zline, yr, "jaxis", C_GRAY, panel: 1)
-        if (ltpz.lo > fld.gx0 + 0.01) {
+        if (ltpz.lo > fld.gx0 + 0.01 && ltpz.lo > -5.99) {
             let xl = Array<Float64>(2, repeat: ltpz.lo)
-            addSeries(r, "ROC 边界 σ=${fmtNum(ltpz.lo)}", xl, yr, "rocline", C_GREEN, panel: 1)
+            addSeries(r, "ROC 边界 σ=${fmt3(ltpz.lo)}", xl, yr, "rocline", C_GREEN, panel: 1)
         }
-        if (ltpz.hi < fld.gx1 - 0.01) {
+        if (ltpz.hi < fld.gx1 - 0.01 && ltpz.hi < 5.99) {
             let xh = Array<Float64>(2, repeat: ltpz.hi)
-            addSeries(r, "ROC 边界 σ=${fmtNum(ltpz.hi)}", xh, yr, "rocline", C_GREEN, panel: 1)
+            addSeries(r, "ROC 边界 σ=${fmt3(ltpz.hi)}", xh, yr, "rocline", C_GREEN, panel: 1)
         }
         addMetric(r, "极点个数", Float64(ltpz.poles.size))
-        addMetric(r, "ROC 下界 σ", ltpz.lo)
-        addMetric(r, "ROC 上界 σ", ltpz.hi)
+        // ±6 是内核里 ±∞ 的哨兵值：不要当成真实的 ROC 边界画出来或写成数字
+        if (ltpz.lo <= -5.99) {
+            addMetricText(r, "ROC 下界 σ", "−∞")
+        } else {
+            addMetric(r, "ROC 下界 σ", ltpz.lo)
+        }
+        if (ltpz.hi >= 5.99) {
+            addMetricText(r, "ROC 上界 σ", "+∞")
+        } else {
+            addMetric(r, "ROC 上界 σ", ltpz.hi)
+        }
         addMetric(r, "虚轴在 ROC 内 (1=是)", if (ltpz.lo < 0.0 && ltpz.hi > 0.0) { 1.0 } else { 0.0 })
         addMetric(r, "s 平面 |X| 峰值", gridPeak(fld))
         addMetric(r, "解析谱峰值 |X(jω)|", curvePeak(cv[1]))
-        addHint(r, "热力图颜色越暖表示 |X(s)| 越大；极点处被截断为上限 ${fmtNum(FIELD_CAP)}，形成亮斑。")
+        addHint(r, "热力图颜色越暖表示 |X(s)| 越大；极点处被截断为上限 ${fmt3(FIELD_CAP)}，形成亮斑。")
         addHint(r, "绿色虚线是 ROC 边界。只有 ROC 包含虚轴 σ=0，傅里叶变换才作为普通函数存在（否则需引入冲激函数）。")
         addHint(r, "s 平面左半平面的极点对应衰减，右半平面对应增长；极点的虚部决定振荡频率。")
         addHint(r, "ROC：${ltpz.text}")
@@ -139,13 +148,21 @@ public func expTransform(p: Params): SimResult {
         addSeries(r, "单位圆 |z|=1", dummy, dummy, "unitcircle", C_GRAY, panel: 1)
         let rr = Array<Float64>(2, repeat: 0.0)
         rr[0] = ztpz.lo
-        rr[1] = ztpz.hi
+        // 3.0 是内核里「外半径 = ∞」的哨兵值：不外画第二道边界圆
+        rr[1] = if (ztpz.hi < 2.99) { ztpz.hi } else { 0.0 }
         addSeries(r, "ROC ${ztpz.text}", rr, dummy, "roccircle", C_GREEN, panel: 1)
         addMetric(r, "极点个数", Float64(ztpz.poles.size))
         addMetric(r, "零点个数", Float64(ztpz.zeros.size))
-        addMetric(r, "衰减因子 r = e^{-aT}", rval)
+        // 只有含指数衰减的信号才有衰减因子 r = e^{-aT}
+        if (key == "exp" || key == "dexp" || key == "dsin") {
+            addMetric(r, "衰减因子 r = e^{-aT}", rval)
+        }
         addMetric(r, "ROC 内半径", ztpz.lo)
-        addMetric(r, "ROC 外半径", ztpz.hi)
+        if (ztpz.hi >= 2.99) {
+            addMetricText(r, "ROC 外半径", "+∞")
+        } else {
+            addMetric(r, "ROC 外半径", ztpz.hi)
+        }
         addMetric(r, "单位圆在 ROC 内 (1=是)", if (ztpz.lo < 1.0 && ztpz.hi > 1.0) { 1.0 } else { 0.0 })
         addMetric(r, "DTFT 峰值", curvePeak(cv[1]))
         addHint(r, "z = e^{sT}：s 平面虚轴映射为 z 平面单位圆，左半平面映射到单位圆内部。")

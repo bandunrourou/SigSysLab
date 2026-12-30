@@ -32,6 +32,9 @@ public struct Guide {
     public var paramsDoc: ArrayList<(String, String)>
     public var pitfalls: ArrayList<String>
     public var summary: String
+    public var track: String            // 课内必做 / 课后选做
+    public var core: Int64              // 课内要做的步数（前 core 步），其余为课后拓展
+    public var pretest: ArrayList<PreQ> // 课前自测（3 题，单选）
     public init(exp: String, title: String, goal: String, prereq: String,
                 formula: String, level: String, minutes: Int64, summary: String) {
         this.exp = exp
@@ -46,7 +49,38 @@ public struct Guide {
         this.qa = ArrayList<(String, String)>()
         this.paramsDoc = ArrayList<(String, String)>()
         this.pitfalls = ArrayList<String>()
+        this.track = "课后选做"
+        this.core = 0
+        this.pretest = ArrayList<PreQ>()
     }
+}
+
+// 课前自测题：单选，答案存选项下标，答错给一句解析
+public struct PreQ {
+    public var q: String
+    public var opts: ArrayList<String>
+    public var ans: Int64
+    public var why: String
+    public init(q: String, opts: ArrayList<String>, ans: Int64, why: String) {
+        this.q = q
+        this.opts = opts
+        this.ans = ans
+        this.why = why
+    }
+}
+
+// 标记课内/课后与课内步数（Guide 是值类型，需回赋值：g = gPlan(g, …)）
+public func gPlan(g: Guide, track: String, core: Int64): Guide {
+    var out = g
+    out.track = track
+    out.core = core
+    return out
+}
+
+public func gPre(g: Guide, q: String, opts: Array<String>, ans: Int64, why: String): Unit {
+    let list = ArrayList<String>()
+    for (o in opts) { list.add(o) }
+    g.pretest.add(PreQ(q, list, ans, why))
 }
 
 public func gStep(g: Guide, title: String, text: String, preset: String, expect: String): Unit {
@@ -115,6 +149,16 @@ public func guideSignal(): Guide {
     gPit(g, "时移 x(t-t0) 中 t0>0 是右移（延时），常被误记成左移。")
     gPit(g, "微分与积分结果做了归一化处理，只能比较形状，不能直接比较绝对幅值。")
     gPit(g, "n 过小时方波与脉冲的跳变会被采样点抹平，看到的是采样效应而非真实波形。")
+    g = gPlan(g, "课内必做", 4)
+    gPre(g, "正弦 x(t)=sin(2π·2t) 在 2 秒内包含几个完整周期？",
+         ["2 个", "4 个", "8 个"], 1,
+         "周期 T=1/f=0.5 s，2 秒正好 4 个周期。")
+    gPre(g, "幅度为 1 的正弦波，其均方根 RMS 约为多少？",
+         ["0.5", "0.707", "1.0"], 1,
+         "正弦的 RMS = A/√2 ≈ 0.707A；方波才是 A。")
+    gPre(g, "尺度变换 x(2t) 会让波形在时间轴上怎样变化？",
+         ["展宽一倍", "压缩一半", "完全不变"], 1,
+         "时间轴压缩 2 倍：原来 1 s 的变化被压进 0.5 s，对应频率升高一倍。")
     return g
 }
 
@@ -160,6 +204,16 @@ public func guideConvolution(): Guide {
     gPit(g, "连续卷积模式乘了 dt，幅值与线性卷积差一个采样间隔，不是内核算错。")
     gPit(g, "圆周卷积不是线性卷积的近似，而是 DFT 频域相乘对应的时域运算，需补零才等价。")
     gPit(g, "「交换律误差」指标只在 linear 模式下计算，其他模式下显示为 0 属正常。")
+    g = gPlan(g, "课内必做", 3)
+    gPre(g, "线性卷积 y[n]=x[n]*h[n] 的长度是多少？",
+         ["nx + nh − 1", "max(nx, nh)", "nx × nh"], 0,
+         "两个有限长序列线性卷积的长度是各自长度之和减一。")
+    gPre(g, "卷积运算的四个动作依次是？",
+         ["翻转 · 平移 · 相乘 · 求和", "相加 · 平移 · 采样 · 量化", "微分 · 积分 · 相加 · 相乘"], 0,
+         "卷积就是「翻转一个序列，平移它，逐点相乘再累加」。")
+    gPre(g, "圆周卷积与线性卷积在什么条件下结果一致？",
+         ["任何长度都一致", "补零到 N ≥ nx+nh−1 后一致", "只在频域一致，时域永远不同"], 1,
+         "点数足够（≥ nx+nh−1）时圆周卷积才不会发生时域回卷，与线性卷积相同。")
     return g
 }
 
@@ -211,6 +265,16 @@ public func guideFourier(): Guide {
     gPit(g, "把补零当成提高物理分辨率是最常见的误解；它只让谱图看起来更细。")
     gPit(g, "加窗后谱峰幅度会下降，这是相干增益造成的，不是信号幅度变小。")
     gPit(g, "单边谱只显示 0..fs/2 且幅度乘 2；实验七的双边谱不乘 2，两者数值不可直接比较。")
+    g = gPlan(g, "课内必做", 4)
+    gPre(g, "采样率 fs=64 Hz、点数 N=512 时，频率分辨率 Δf 是多少？",
+         ["0.125 Hz", "0.5 Hz", "1 Hz"], 0,
+         "Δf = fs/N = 64/512 = 0.125 Hz。")
+    gPre(g, "与 Hann 窗相比，矩形窗的主瓣和旁瓣有什么特点？",
+         ["主瓣窄、旁瓣高", "主瓣宽、旁瓣低", "两者完全相同"], 0,
+         "矩形窗主瓣最窄（分辨率最好）但旁瓣最高（泄漏最严重），Hann/Blackman 正好相反。")
+    gPre(g, "5.5 Hz 的谱线落在两根谱线之间（Δf=1 Hz），频谱上会看到什么？",
+         ["能量泄漏到邻近谱线", "幅度精确减半", "相位翻转 180°"], 0,
+         "频率不在谱线中心时能量向邻近谱线扩散，这就是频谱泄漏，需要加窗抑制。")
     return g
 }
 
@@ -241,7 +305,7 @@ public func guideGibbs(): Guide {
     gStep(g, "第 5 步 · 改变占空比",
         "回到方波，把占空比改为 0.25，观察谐波结构变化。",
         "wave=square&K=20&duty=0.25",
-        "对称性被破坏，偶次谐波不再为零，直流分量出现，谐波幅度谱的包络形状随之改变。")
+        "对称性被破坏：偶次谐波不再为零，并出现直流分量 D = A(2·duty − 1) = −0.500。悬停读数底部给出这个理论值，上方各曲线的「均值」读出来同样是 −0.500（差在边沿量化，约 ±0.002）；谐波幅度谱上 k=2、4… 的杆不再为零，包络形状随之改变。")
     gQA(g, "吉布斯超调随 K 增大为什么会收敛到一个固定值？",
         "截断相当于用 Dirichlet 核与信号卷积，跳变处积分的极限给出约 0.08949 倍跳变幅度的固定过冲；K 增大只压缩核的主瓣宽度，不改变其积分峰值。")
     gQA(g, "方波与三角波的谐波衰减速度为何不同？",
@@ -255,6 +319,17 @@ public func guideGibbs(): Guide {
     gPit(g, "把吉布斯超调当成数值计算误差；它是有限项截断固有的数学现象。")
     gPit(g, "只看跳变处就得出「K 越大越差」的结论；应同时看平均误差指标。")
     gPit(g, "谐波幅度谱是离散杆状图，不要把它与连续信号的频谱密度混为一谈。")
+    gPit(g, "把「均值」和「直流分量 D」当成两回事：对称信号（占空比 0.5 的方波、三角波）两者都是 0；占空比偏离 0.5 时，均值就是直流分量的采样值，两者只差边沿量化。")
+    g = gPlan(g, "课内必做", 5)
+    gPre(g, "占空比 0.5 的方波，其傅里叶级数中缺少哪类谐波？",
+         ["偶次谐波", "奇次谐波", "基波"], 0,
+         "占空比 0.5 的方波是半波对称的（x(t+T/2) = −x(t)），偶次谐波与直流分量都为零。")
+    gPre(g, "幅度 A=1、占空比 0.25 的方波，其直流分量 D 是多少？",
+         ["−0.5", "0", "+0.5"], 0,
+         "D = A(2·duty − 1) = 1×(2×0.25 − 1) = −0.5：低电平占比大，波形整体偏负。")
+    gPre(g, "把谐波项数 K 从 7 增加到 40，跳变处的最大超调量会怎样？",
+         ["趋近于 0", "稳定在约跳变幅度的 9%", "随 K 线性增大"], 1,
+         "吉布斯超调是截断固有的：K 增大只让振荡区域变窄，峰值固定约 0.08949 倍跳变幅度。")
     return g
 }
 
@@ -307,6 +382,16 @@ public func guideFilter(): Guide {
     gPit(g, "FIR 加窗会同时压低旁瓣并展宽过渡带，不能只追求旁瓣指标。")
     gPit(g, "fc 必须小于 fs/2；超过奈奎斯特频率后频响曲线会失去物理意义。")
     gPit(g, "输出相对输入的相位滞后来自滤波器的群延时，不是绘图或计算错位。")
+    g = gPlan(g, "课后选做", 6)
+    gPre(g, "窗函数法设计 FIR 时，增大抽头数 taps 会带来什么变化？",
+         ["过渡带变窄、阻带衰减更陡", "阻带变得更差", "频率响应完全不变"], 0,
+         "taps 越大等效窗越长，过渡带越窄；但阻带衰减主要由窗型决定，不随 taps 改善。")
+    gPre(g, "FIR 低通的截止频率 fc 处，|H(f)| 大约是多少？",
+         ["0 dB（不衰减）", "−6 dB（约 0.5）", "−40 dB"], 1,
+         "理想低通在 fc 处幅度为 0.5，即约 −6 dB；加窗后会在这个值附近过渡。")
+    gPre(g, "二阶谐振器的极点半径 r 越接近 1，频率响应会怎样？",
+         ["谐振峰更尖、衰减更慢", "曲线更平坦", "立即发散不稳定"], 0,
+         "r→1 时极点贴近单位圆，谐振峰变高变尖；r>1 才发散，r=1 处于临界。")
     return g
 }
 
@@ -357,6 +442,16 @@ public func guideSampling(): Guide {
     gPit(g, "混叠产生的是真实的低频假信号，不能靠提高重建算法质量消除，只能靠提高 fs 或加抗混叠滤波器。")
     gPit(g, "量化位数影响的是量化噪声，与采样率是否混叠是两个独立问题。")
     gPit(g, "sinc 重建假设带限且无限长支撑；截断半宽 L 过小会引入额外误差，这不是采样定理失效。")
+    g = gPlan(g, "课后选做", 6)
+    gPre(g, "对 f=5 Hz 的正弦采样，采样率至少要到多少才不混叠？",
+         ["5 Hz", "10 Hz", "20 Hz"], 1,
+         "奈奎斯特要求 fs > 2f = 10 Hz（工程上常取 2.5–5 倍）。")
+    gPre(g, "fs=24 Hz 下观测 15 Hz 信号，会看到什么频率？",
+         ["15 Hz", "9 Hz", "24 Hz"], 1,
+         "混叠频率 alias = |f − round(f/fs)·fs| = |15 − 24| = 9 Hz，看到的是假的 9 Hz 正弦。")
+    gPre(g, "量化位数每增加 1 bit，量化信噪比大约提高多少？",
+         ["3 dB", "6 dB", "12 dB"], 1,
+         "SQNR ≈ 6.02·bits + 1.76 dB，每多 1 bit 约提高 6 dB。")
     return g
 }
 
@@ -402,6 +497,16 @@ public func guideModulation(): Guide {
     gPit(g, "这里的双边幅度谱按 1/N 归一化且不乘 2，与实验三的单边谱数值口径不同。")
     gPit(g, "把过调制引起的包络失真误认为噪声或数值误差；它是确定的非线性失真。")
     gPit(g, "只检查 fc < fs/2 不够，需保证最高边带 fc+fm < fs/2。")
+    g = gPlan(g, "课后选做", 5)
+    gPre(g, "调幅（AM）信号的带宽是多少？",
+         ["fm", "2fm", "fc"], 1,
+         "载频两侧各有一条相距 fm 的边带，总带宽 2fm。")
+    gPre(g, "调制度 μ > 1 会出现什么现象？",
+         ["过调制，包络失真", "载波幅度变小", "频谱整体搬移"], 0,
+         "μ>1 时包络在过零点反相，包络检波会失真，这就是过调制。")
+    gPre(g, "fc=40 Hz、fm=4 Hz 的 AM 信号，采样率至少要多少才不混叠？",
+         ["40 Hz", "88 Hz", "256 Hz"], 1,
+         "最高频率成分是 fc+fm=44 Hz，按奈奎斯特定理 fs > 88 Hz；只看 fc 是不够的。")
     return g
 }
 
@@ -459,6 +564,16 @@ public func guideTransform(): Guide {
     gPit(g, "把热力图的亮斑当成「能量集中」：它其实是 |X(s)| 在极点处发散，已截断到显示上限，不代表时域能量。")
     gPit(g, "误以为 FT/LT/ZT 是三种互不相关的计算；它们通过 σ=0 与 |z|=1 两个切面紧密联系。")
     gPit(g, "只看极点不看 ROC：同一组极点在不同 ROC 下对应完全不同的时域信号（因果/反因果/双边）。")
+    g = gPlan(g, "课后选做", 7)
+    gPre(g, "单边指数 e^(−at)u(t) 的拉普拉斯变换极点在哪里？",
+         ["s = −a（左半平面）", "s = +a（右半平面）", "s = ±ja（虚轴上）"], 0,
+         "L{e^(−at)u(t)} = 1/(s+a)，极点 s=−a，ROC: Re(s) > −a。")
+    gPre(g, "双边指数 e^(−a|t|) 的 ROC 是什么形状？",
+         ["带状 −a < Re(s) < a", "整个右半平面", "全 s 平面"], 0,
+         "因果部分给出 Re(s)>−a，反因果部分给出 Re(s)<a，交集是宽度 2a 的带状区域。")
+    gPre(g, "映射 z = e^{sT} 把 s 左半平面映射到 z 平面的哪里？",
+         ["单位圆内", "单位圆外", "单位圆上"], 0,
+         "Re(s)<0 对应 |z|<1；这正是「s 稳定 ⇔ z 稳定」的几何解释。")
     return g
 }
 
@@ -524,6 +639,16 @@ public func guideState(): Guide {
     gPit(g, "把相平面当成 s 平面：相平面坐标是状态 (x₁,x₂)，s 平面坐标是复频率 (σ,ω)，二者不是同一个平面；只有 modal/feedback 视图的副图才是 s 平面。")
     gPit(g, "以为状态反馈改变 B、C 或传递函数的零点；实际上 u=r-Kx 只把 A 换成 A-BK，移动的是极点。")
     gPit(g, "只看 det(能观矩阵) 的数值大小判断「能观程度」：判据是秩是否为满（det 是否为 0），接近 0 只说明数值上接近奇异，并非部分能观。")
+    g = gPlan(g, "课后选做", 8)
+    gPre(g, "状态方程 ẋ = Ax + Bu 对应的系统极点由什么决定？",
+         ["矩阵 A 的特征值", "矩阵 B 的元素", "矩阵 C 的元素"], 0,
+         "极点就是 A 的特征值；B 只决定输入如何接入，C 只决定输出如何取出。")
+    gPre(g, "阻尼比 ζ < 1 时，相平面上的轨迹是什么形态？",
+         ["绕原点螺旋收敛", "沿直线单调收敛", "直接发散到无穷"], 0,
+         "ζ<1 是一对共轭极点，状态绕平衡点转圈同时幅值衰减，形成螺旋。")
+    gPre(g, "状态反馈 u = r − Kx 会改变系统的什么？",
+         ["A−BK 的特征值（极点）", "输入矩阵 B", "初始状态 x(0)"], 0,
+         "反馈把 A 换成 A−BK，通过选 K 可把闭环极点配置到指定位置。")
     return g
 }
 
@@ -599,7 +724,31 @@ public func guideToJson(g: Guide): String {
     }
     sb.append("],\"pitfalls\":")
     sb.append(jsonStringArray(g.pitfalls))
-    sb.append(",\"stepCount\":${g.steps.size}}")
+    sb.append(",\"track\":\"")
+    sb.append(jsonEscape(g.track))
+    sb.append("\",\"core\":${g.core}")
+    sb.append(",\"pretest\":[")
+    i = 0
+    while (i < g.pretest.size) {
+        let pq = g.pretest[i]
+        if (i > 0) { sb.append(",") }
+        sb.append("{\"q\":\"")
+        sb.append(jsonEscape(pq.q))
+        sb.append("\",\"o\":[")
+        var j = 0
+        while (j < pq.opts.size) {
+            if (j > 0) { sb.append(",") }
+            sb.append("\"")
+            sb.append(jsonEscape(pq.opts[j]))
+            sb.append("\"")
+            j += 1
+        }
+        sb.append("],\"a\":${pq.ans},\"why\":\"")
+        sb.append(jsonEscape(pq.why))
+        sb.append("\"}")
+        i += 1
+    }
+    sb.append("],\"stepCount\":${g.steps.size}}")
     return sb.toString()
 }
 
@@ -624,6 +773,9 @@ public func guideCatalogJson(): String {
                 sb.append(jsonEscape(g.level))
                 sb.append("\",\"minutes\":${g.minutes}")
                 sb.append(",\"stepCount\":${g.steps.size}")
+                sb.append(",\"track\":\"")
+                sb.append(jsonEscape(g.track))
+                sb.append("\",\"core\":${g.core}")
                 sb.append(",\"summary\":\"")
                 sb.append(jsonEscape(g.summary))
                 sb.append("\"}")
@@ -655,6 +807,14 @@ public func guideCheck(): (Int64, Int64) {
                 if (g.qa.size < 2) { bad += 1 }
                 if (g.paramsDoc.size < 3) { bad += 1 }
                 if (g.pitfalls.size < 2) { bad += 1 }
+                if (g.pretest.size < 3) { bad += 1 }
+                if (g.core <= 0 || g.core > g.steps.size) { bad += 1 }
+                if (g.track.size == 0) { bad += 1 }
+                for (pq in g.pretest) {
+                    if (pq.opts.size < 2 || pq.ans < 0 || pq.ans >= pq.opts.size || pq.why.size == 0) {
+                        bad += 1
+                    }
+                }
                 if (g.title.size == 0 || g.goal.size == 0 || g.summary.size == 0) { bad += 1 }
                 for (s in g.steps) {
                     if (s.preset.size == 0 || s.expect.size == 0) { bad += 1 }

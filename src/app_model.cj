@@ -92,6 +92,18 @@ public func hexVal(c: Byte): Int64 {
 
 // ---------- 仿真结果模型 ----------
 
+// 量化指标：t 非空时前端直接用文本显示（用于 −∞ / +∞ 这类数值表达不了的边界）
+public struct Metric {
+    public var k: String
+    public var v: Float64
+    public var t: String
+    public init(k: String, v: Float64, t!: String = "") {
+        this.k = k
+        this.v = v
+        this.t = t
+    }
+}
+
 public struct Series {
     public var name: String
     public var xs: Array<Float64>
@@ -139,8 +151,11 @@ public struct SimResult {
     public var dc: Float64
     public var hasDc: Bool
     public var series: ArrayList<Series>
-    public var metrics: ArrayList<(String, Float64)>
+    public var metrics: ArrayList<Metric>
     public var hints: ArrayList<String>
+    // 参数种子与该次仿真实际生效的参数（M1-3：seed 派生扰动后的真实值，随结果下发与提交）
+    public var seed: Int64
+    public var params: ArrayList<(String, String)>
     public init() {
         this.exp = ""
         this.title = ""
@@ -152,8 +167,10 @@ public struct SimResult {
         this.dc = 0.0
         this.hasDc = false
         this.series = ArrayList<Series>()
-        this.metrics = ArrayList<(String, Float64)>()
+        this.metrics = ArrayList<Metric>()
         this.hints = ArrayList<String>()
+        this.seed = 0
+        this.params = ArrayList<(String, String)>()
     }
 }
 
@@ -205,7 +222,12 @@ public func addZeros(r: SimResult, zeros: Array<Cx>, panel!: Int64 = 1): Unit {
 }
 
 public func addMetric(r: SimResult, key: String, v: Float64): Unit {
-    r.metrics.add((key, v))
+    r.metrics.add(Metric(key, v))
+}
+
+// 文本型指标：边界为 ±∞ 等无法用数字表达时使用
+public func addMetricText(r: SimResult, key: String, text: String): Unit {
+    r.metrics.add(Metric(key, 0.0, t: text))
 }
 
 public func addHint(r: SimResult, s: String): Unit {
@@ -272,9 +294,14 @@ public func resultToJson(r: SimResult): String {
     while (i < r.metrics.size) {
         if (i > 0) { sb.append(",") }
         sb.append("{\"k\":\"")
-        sb.append(jsonEscape(r.metrics[i][0]))
+        sb.append(jsonEscape(r.metrics[i].k))
         sb.append("\",\"v\":")
-        sb.append(fmtNum(r.metrics[i][1]))
+        sb.append(fmtNum(r.metrics[i].v))
+        if (r.metrics[i].t.size > 0) {
+            sb.append(",\"t\":\"")
+            sb.append(jsonEscape(r.metrics[i].t))
+            sb.append("\"")
+        }
         sb.append("}")
         i += 1
     }
@@ -286,6 +313,21 @@ public func resultToJson(r: SimResult): String {
         case Some(g) => sb.append(guideToJson(g))
         case None => sb.append("null")
     }
+    // 参数种子与实际生效参数（追加字段，老前端忽略即可）
+    sb.append(",\"seed\":")
+    sb.append("${r.seed}")
+    sb.append(",\"params\":{")
+    var pi: Int64 = 0
+    for (it in r.params) {
+        if (pi > 0) { sb.append(",") }
+        sb.append("\"")
+        sb.append(jsonEscape(it[0]))
+        sb.append("\":\"")
+        sb.append(jsonEscape(it[1]))
+        sb.append("\"")
+        pi += 1
+    }
+    sb.append("}")
     sb.append("}")
     return sb.toString()
 }

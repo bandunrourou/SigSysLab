@@ -8,6 +8,7 @@
 
   var LABS = window.LABS || [];
   var STORE_KEY = 'sigsyslab.progress.v1';
+  var WHO_KEY = 'sigsyslab.who.v1';
 
   var state = {
     view: 'home',
@@ -58,6 +59,161 @@
 
   function saveStore(st) {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(st)); } catch (e) { /* 隐私模式忽略 */ }
+  }
+
+  /* ---------------- 身份（M1-2）：班级 / 学号 / 姓名 ---------------- */
+
+  function who() {
+    var raw = null;
+    try { raw = localStorage.getItem(WHO_KEY); } catch (e) { raw = null; }
+    if (!raw) return null;
+    var o = null;
+    try { o = JSON.parse(raw); } catch (e) { return null; }
+    if (!o || !o.sid || !o.cls || !o.name) return null;
+    return o;
+  }
+
+  function saveWho(o) {
+    try { localStorage.setItem(WHO_KEY, JSON.stringify(o)); } catch (e) { /* 忽略 */ }
+    paintWho();
+    paintSeed();
+  }
+
+  function paintWho() {
+    var w = who();
+    var n = $('whoName'), m = $('whoMeta'), btn = $('btnWho');
+    if (!n || !m) return;
+    if (w) {
+      n.textContent = w.name;
+      m.textContent = w.cls + ' · ' + w.sid;
+      if (btn) btn.classList.add('on');
+    } else {
+      n.textContent = '未登记';
+      m.textContent = '班级 · 学号';
+      if (btn) btn.classList.remove('on');
+    }
+  }
+
+  // UTF-8 字节序列（与内核 fnv1a32 对同一字符串得到同一结果）
+  function utf8Bytes(str) {
+    var out = [];
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      if (c < 128) out.push(c);
+      else if (c < 2048) out.push(192 + (c >> 6), 128 + (c & 63));
+      else out.push(224 + (c >> 12), 128 + ((c >> 6) & 63), 128 + (c & 63));
+    }
+    return out;
+  }
+
+  function fnv1a32(str) {
+    var b = utf8Bytes(String(str));
+    var h = 2166136261;
+    for (var i = 0; i < b.length; i++) {
+      h = (h ^ b[i]) >>> 0;
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  // 学号 → 种子：纯数字直接取，否则按 FNV-1a 折算（与内核 seedOfSid 一致）
+  function seedOf(sid) {
+    var s = String(sid || '');
+    if (!s) return 0;
+    if (/^[0-9]+$/.test(s)) {
+      var v = Number(s);
+      if (isFinite(v) && v > 0) return Math.floor(v);
+      return 0;
+    }
+    return fnv1a32(s) % 100000000;
+  }
+
+  function seedNow() {
+    var w = who();
+    return w ? seedOf(w.sid) : 0;
+  }
+
+  // 以服务端回传的种子为准，并把「种子微调了哪几个参数」放进标签提示（不占版面）
+  var seedToastKey = '';
+  function paintSeedFromData(d) {
+    var tag = $('seedTag');
+    if (!tag) return;
+    var s = (d && typeof d.seed === 'number') ? d.seed : seedNow();
+    tag.textContent = s ? ('种子 ' + s) : '种子 —';
+    var diffs = seedDiffs(d);
+    tag.classList.toggle('adj', diffs.length > 0);
+    tag.title = s
+      ? (diffs.length
+        ? '按学号 ' + (who() || {}).sid + ' 派生：' + diffs.join(' · ') + '（指标与曲线按调整后的值计算，同一学号可复现）'
+        : '按学号 ' + (who() || {}).sid + ' 派生：本组参数无需微调，同一学号结果可复现')
+      : '登记学号后自动派生，用于个体化参数扰动与结果复现';
+    if (diffs.length && state.view === 'sim' && seedToastKey !== state.key + '|' + s) {
+      seedToastKey = state.key + '|' + s;
+      toast('参数种子微调：' + diffs.join(' · '));
+    }
+  }
+
+  // 服务端实际生效参数与控件值的差异（排除只影响视图的键）
+  function seedDiffs(d) {
+    var out = [];
+    var p = (d && d.params) || {};
+    var skip = { exp: 1, seed: 1, view: 1, sub: 1 };
+    for (var k in p) {
+      if (!Object.prototype.hasOwnProperty.call(p, k) || skip[k]) continue;
+      if (!Object.prototype.hasOwnProperty.call(state.vals, k)) continue;
+      var a = String(state.vals[k]);
+      var b = String(p[k]);
+      if (a === b) continue;
+      var na = Number(a), nb = Number(b);
+      if (isFinite(na) && isFinite(nb) && Math.abs(na - nb) < 1e-9) continue;
+      out.push(k + ' ' + a + '→' + b);
+    }
+    return out;
+  }
+
+  function paintSeed() {
+    var tag = $('seedTag');
+    if (!tag) return;
+    var s = seedNow();
+    tag.textContent = s ? ('种子 ' + s) : '种子 —';
+    tag.title = s
+      ? '按学号 ' + (who() || {}).sid + ' 派生的个体化参数扰动：频率/幅度等连续量 ≤ ±3%，同一学号结果可复现'
+      : '登记学号后自动派生，用于个体化参数扰动与结果复现';
+  }
+
+  function showWho(force) {
+    var mask = $('whoModal');
+    if (!mask) return;
+    var w = who();
+    if (w && !force) { mask.hidden = true; return; }
+    $('whoCls').value = w ? w.cls : '';
+    $('whoSid').value = w ? w.sid : '';
+    $('whoNameInput').value = w ? w.name : '';
+    var err = $('whoErr');
+    if (err) err.hidden = true;
+    mask.hidden = false;
+    setTimeout(function () { $('whoCls').focus(); }, 40);
+  }
+
+  function submitWho() {
+    var cls = ($('whoCls').value || '').trim();
+    var sid = ($('whoSid').value || '').trim();
+    var name = ($('whoNameInput').value || '').trim();
+    var err = $('whoErr');
+    var msg = '';
+    if (!cls) msg = '请填写班级';
+    else if (!sid) msg = '请填写学号';
+    else if (!name) msg = '请填写姓名';
+    else if (/[\/\\:*?"<>|]/.test(cls + sid)) msg = '班级 / 学号不能包含 \\ / : * ? " < > |';
+    if (msg) {
+      if (err) { err.textContent = msg; err.hidden = false; }
+      return;
+    }
+    saveWho({ cls: cls, sid: sid, name: name });
+    $('whoModal').hidden = true;
+    setSubmitTag('');
+    toast('已登记：' + name + ' · ' + cls + ' · ' + sid);
+    compute();
   }
 
   function expProgress(key) {
@@ -150,9 +306,10 @@
       var dn = (p.done || []).length;
       var pct = l.stepCount ? Math.round(dn / l.stepCount * 100) : 0;
       var active = l.key === state.key ? ' active' : '';
+      var tag = /课内/.test(l.track || '') ? '<span class="ni-tag">必做</span>' : '';
       return '<button class="nav-item' + active + '" data-key="' + l.key + '">' +
         '<span class="ni-num">' + l.num + '</span>' +
-        '<span class="ni-body"><span class="ni-name">' + esc(l.name) + '</span>' +
+        '<span class="ni-body"><span class="ni-name">' + tag + esc(l.name) + '</span>' +
         '<span class="ni-meta">' + esc(l.level) + ' · ' + l.minutes + ' 分钟 · ' + dn + '/' + l.stepCount + ' 步</span>' +
         '<span class="ni-bar"><i style="width:' + pct + '%"></i></span></span>' +
         '</button>';
@@ -200,6 +357,13 @@
     $('docLevel').textContent = '难度：' + l.level;
     $('docMinutes').textContent = '建议时长：' + l.minutes + ' 分钟';
     $('docStepCount').textContent = l.stepCount + ' 个引导步骤';
+    var track = (d && d.guide && d.guide.track) || l.track || '课后选做';
+    var tk = $('docTrack');
+    if (tk) {
+      tk.textContent = track + (d && d.guide && d.guide.core && d.guide.core < l.stepCount
+        ? ' · 课内前 ' + d.guide.core + ' 步' : '');
+      tk.classList.toggle('soft', !/课内/.test(track));
+    }
     if (!d || !d.guide) return;
 
     var g = d.guide;
@@ -224,7 +388,7 @@
     var pd = g.paramsDoc || [];
     $('cntParams').textContent = pd.length;
     $('paramDoc').innerHTML = pd.map(function (p) {
-      return '<div class="pd-row"><code>' + esc(p.k) + '</code><span>' + esc(p.d) + '</span></div>';
+      return '<div class="pd-row"><code>' + esc(p.k) + '</code><span title="' + esc(p.d) + '">' + esc(p.d) + '</span></div>';
     }).join('');
 
     var qa = g.qa || [];
@@ -233,7 +397,47 @@
       return '<details class="qa-item"><summary>' + esc(q.q) + '</summary><p>' + esc(q.a) + '</p></details>';
     }).join('');
 
+    paintPretest(g);
+
     fitDocMain();
+  }
+
+  /* 课前自测：单选即时判分，答对/答错都给出解析；选择记在本地进度里 */
+  function paintPretest(g) {
+    var box = $('pretest');
+    if (!box) return;
+    var pre = g.pretest || [];
+    var saved = (expProgress(state.key) || {}).pre || {};
+    var okCount = 0;
+    box.innerHTML = pre.map(function (q, qi) {
+      var picked = saved.hasOwnProperty(qi) ? Number(saved[qi]) : null;
+      var solved = picked !== null && picked === Number(q.a);
+      if (solved) okCount += 1;
+      var opts = (q.o || []).map(function (o, oi) {
+        var cls = 'pre-opt';
+        if (picked !== null) {
+          if (oi === Number(q.a)) cls += ' right';
+          else if (oi === picked) cls += ' wrong';
+        }
+        return '<button type="button" class="' + cls + '" data-q="' + qi + '" data-o="' + oi + '">' + esc(o) + '</button>';
+      }).join('');
+      return '<div class="pre-q"><p class="pre-t">' + (qi + 1) + '. ' + esc(q.q) + '</p>' +
+        '<div class="pre-opts">' + opts + '</div>' +
+        '<p class="pre-why"' + (picked !== null ? '' : ' hidden') + '>' + esc(q.why || '') + '</p></div>';
+    }).join('') || '<p class="pre-empty">本实验暂无自测题。</p>';
+    var sc = $('preScore');
+    if (sc) sc.textContent = String(okCount);
+    box.querySelectorAll('.pre-opt').forEach(function (b) {
+      b.onclick = function () {
+        var qi = Number(b.dataset.q), oi = Number(b.dataset.o);
+        var cur = {};
+        var old = (expProgress(state.key) || {}).pre || {};
+        for (var k in old) if (old.hasOwnProperty(k)) cur[k] = old[k];
+        cur[qi] = oi;
+        patchProgress(state.key, { pre: cur });
+        paintDoc();
+      };
+    });
   }
 
   /* 讲义正文/侧栏要在一屏内放下：内容偏多时按比例微缩（不裁切、不出滚动条） */
@@ -488,6 +692,8 @@
       if (!Object.prototype.hasOwnProperty.call(state.vals, k)) continue;
       parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(state.vals[k]));
     }
+    // M1-3：种子随请求下发，内核据此做个体化参数扰动并回传实际生效值
+    parts.push('seed=' + seedNow());
     return parts.join('&');
   }
 
@@ -518,6 +724,7 @@
           state.data = d;
           setStatus('ok');
           renderPayload();
+          paintSeedFromData(d);
         }
         if (drain) { drain = false; scheduleCompute(); }
       })
@@ -658,7 +865,7 @@
       var card = document.createElement('div');
       card.className = 'metric';
       card.innerHTML = '<span class="m-k">' + esc(m.k) + '</span>' +
-        '<b class="m-v">' + Charts.fmtValue(m.v) + '</b>';
+        '<b class="m-v">' + (m.t ? esc(m.t) : Charts.fmtValue(m.v)) + '</b>';
       box.appendChild(card);
     });
     if (!list.length) box.innerHTML = '<div class="metric empty">本实验暂无量化指标</div>';
@@ -691,22 +898,33 @@
     var i = Math.min(state.step, steps.length - 1);
     state.step = i;
     var p = expProgress(state.key);
+    var core = (g.core || 0);
 
     $('guideProgress').textContent = '第 ' + (i + 1) + ' / ' + steps.length + ' 步';
     $('guideBar').style.width = ((i + 1) / steps.length * 100) + '%';
 
     $('stepStrip').innerHTML = steps.map(function (s, k) {
       var ok = (p.done || []).indexOf(k + 1) >= 0;
-      return '<button class="step-dot' + (k === i ? ' current' : '') + (ok ? ' done' : '') +
-        '" data-i="' + k + '" title="' + esc(stripStepNo(s.title)) + '">' + (ok ? '✓' : pad2(k + 1)) + '</button>';
+      var extra = core > 0 && k + 1 > core ? ' extra' : '';
+      return '<button class="step-dot' + (k === i ? ' current' : '') + (ok ? ' done' : '') + extra +
+        '" data-i="' + k + '" title="' + esc(stripStepNo(s.title)) + (extra ? '（课后选做）' : '') +
+        '">' + (ok ? '✓' : pad2(k + 1)) + '</button>';
     }).join('');
     $('stepStrip').querySelectorAll('.step-dot').forEach(function (b) {
       b.onclick = function () { gotoStep(Number(b.dataset.i)); };
     });
+    var ch = $('coreHint');
+    if (ch) {
+      var gTrack = g.track || '';
+      ch.textContent = core > 0 && core < steps.length
+        ? gTrack + '：课内完成前 ' + core + ' 步即可，第 ' + (core + 1) + '–' + steps.length + ' 步为课后拓展。'
+        : gTrack + '：本实验 ' + steps.length + ' 步建议完整做完。';
+    }
 
     var s = steps[i];
     $('stepNo').textContent = pad2(i + 1);
-    $('stepTitle').textContent = stripStepNo(s.title);
+    var isExtra = core > 0 && i + 1 > core;
+    $('stepTitle').innerHTML = esc(stripStepNo(s.title)) + (isExtra ? '<span class="step-tag">课后</span>' : '');
     $('stepText').textContent = s.text;
 
     var eks = presetKeys(s.preset || '');
@@ -774,7 +992,98 @@
     if (at >= 0) done.splice(at, 1); else done.push(n);
     patchProgress(state.key, { done: done });
     paintGuide(state.data.guide);
-    if (at < 0) toast('第 ' + n + ' 步已标记完成');
+    if (at < 0) {
+      toast('第 ' + n + ' 步已标记完成');
+      submitRecord('pass');       // M1-1：标记完成即上报一条记录
+    }
+  }
+
+  /* ---------------- 记录提交（M1-1）：POST /submit ---------------- */
+
+  function setSubmitTag(text, mode) {
+    var t = $('submitTag');
+    if (!t) return;
+    if (!text) {
+      t.hidden = true;
+      t.textContent = '';
+      t.className = 'engine-tag submit-tag';
+      return;
+    }
+    t.hidden = false;
+    t.textContent = text;
+    t.className = 'engine-tag submit-tag' + (mode ? ' ' + mode : '');
+  }
+
+  function payloadOf(verdict) {
+    var w = who();
+    var d = state.data;
+    if (!w || !d) return null;
+    var params = {};
+    if (d.params) {
+      for (var k in d.params) {
+        if (Object.prototype.hasOwnProperty.call(d.params, k)) params[k] = d.params[k];
+      }
+    }
+    return {
+      sid: w.sid,
+      name: w.name,
+      'class': w.cls,
+      exp: state.key,
+      seed: (typeof d.seed === 'number' ? d.seed : seedNow()),
+      step: state.step + 1,
+      params: params,
+      metrics: (d.metrics || []).map(function (m) {
+        return { k: m.k, v: (typeof m.v === 'number' ? m.v : 0) };
+      }),
+      verdict: verdict,
+      ts: new Date().toISOString()
+    };
+  }
+
+  function postOnce(p) {
+    return fetch('/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify(p)
+    }).then(function (r) {
+      return r.json().then(function (j) { return { status: r.status, body: j }; });
+    });
+  }
+
+  // 失败可见 + 最多 3 次退避重试（spec §4.2）
+  function submitRecord(verdict) {
+    if (!who()) { showWho(false); return; }
+    var p = payloadOf(verdict);
+    if (!p) return;
+    var delays = [0, 1200, 2400, 4800];
+    var tries = 0;
+    setSubmitTag('记录提交中…', 'wait');
+    function attempt() {
+      tries += 1;
+      postOnce(p).then(function (res) {
+        if (res.body && res.body.ok) {
+          setSubmitTag('记录已提交', 'ok');
+          return;
+        }
+        if (res.status === 400) {
+          var why = (res.body && res.body.error) || '字段不合法';
+          setSubmitTag('记录被拒：' + why, 'bad');
+          toast('提交失败：' + why);
+          return;
+        }
+        retry();
+      }).catch(retry);
+    }
+    function retry() {
+      if (tries >= 3) {
+        setSubmitTag('记录未提交（可重试）', 'bad');
+        toast('提交失败：内核未连接，已重试 3 次');
+        return;
+      }
+      setSubmitTag('记录重试中 ' + tries + '/3', 'wait');
+      setTimeout(attempt, delays[Math.min(tries, delays.length - 1)]);
+    }
+    attempt();
   }
 
   /* ---------------- 提示气泡 ---------------- */
@@ -860,6 +1169,13 @@
     $('btnExport').onclick = exportJson;
 
     $('btnHelp').onclick = function () { showHelp(true); };
+    if ($('btnWho')) $('btnWho').onclick = function () { showWho(true); };
+    if ($('btnWhoSave')) $('btnWhoSave').onclick = submitWho;
+    if ($('whoSid')) {
+      $('whoSid').onkeydown = function (e) { if (e.key === 'Enter') submitWho(); };
+      $('whoNameInput').onkeydown = function (e) { if (e.key === 'Enter') submitWho(); };
+      $('whoCls').onkeydown = function (e) { if (e.key === 'Enter') $('whoSid').focus(); };
+    }
     $('btnCloseHelp').onclick = function () { showHelp(false); };
     $('btnStart').onclick = function () {
       if ($('chkNoMore').checked) localStorage.setItem('sigsyslab.helpSeen', '1');
@@ -940,11 +1256,15 @@
     if (!state.data) { toast('还没有可导出的结果'); return; }
     var g = state.data.guide || {};
     var p = expProgress(state.key);
+    var w = who();
     var payload = {
       platform: 'SigSysLab',
       exportedAt: new Date().toISOString(),
+      student: w ? { sid: w.sid, name: w.name, cls: w.cls } : null,
       experiment: { key: state.key, num: lab(state.key).num, title: g.title || lab(state.key).name },
-      params: state.vals,
+      seed: (typeof state.data.seed === 'number' ? state.data.seed : seedNow()),
+      params: state.data.params || state.vals,
+      controls: state.vals,
       metrics: state.data.metrics,
       hints: state.data.hints,
       seriesMeta: (state.data.series || []).map(function (s) {
@@ -984,20 +1304,46 @@
     buildControls();
     paintNav();
     paintProgress();
+    paintWho();
+    paintSeed();
     $('kpiSteps').textContent = totalSteps();
     $('kpiMinutes').textContent = LABS.reduce(function (a, l) { return a + (l.minutes || 0); }, 0);
     bind();
     setView(view);
 
-    if (!localStorage.getItem('sigsyslab.helpSeen') && !location.search) showHelp(true);
+    if (!who()) {
+      showWho(false);            // 首次进入先登记班级 / 学号 / 姓名（M1-2）
+    } else if (!localStorage.getItem('sigsyslab.helpSeen') && !location.search) {
+      showHelp(true);
+    }
 
     compute();
     if (view === 'sim' && isFinite(stepQ)) state.pendingStep = true;
+
+    loadCatalog();
 
     /* Service Worker：只缓存静态外壳，离线时还能打开页面；端口 / file:// 下失败就静默跳过 */
     if (window.isSecureContext && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(function () { /* 忽略注册失败 */ });
     }
+  }
+
+  /* 课内必做 / 课后选做与课内步数由内核下发（/api?exp=catalog），避免前端另抄一份 */
+  function loadCatalog() {
+    fetch('/api?exp=catalog', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        (d.catalog || []).forEach(function (c) {
+          var l = null;
+          for (var i = 0; i < LABS.length; i++) if (LABS[i].key === c.key) l = LABS[i];
+          if (!l) return;
+          l.track = c.track || l.track;
+          l.core = c.core || l.core;
+        });
+        paintNav();
+        if (state.view === 'doc') paintDoc();
+      })
+      .catch(function () { /* 离线时保持 labs.js 里的默认值 */ });
   }
 
   function makeProbe(wrap) {
