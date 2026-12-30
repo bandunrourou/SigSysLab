@@ -26,3 +26,5 @@ tools/_recon_*.py
 tools/regress-out/
 tools/_regress_*.log
 /dist/*.zip
+# 标题栏变体包（-TitleBar 生成，与标准包同源，不入库）
+/dist/SigSysLab-*-titlebar/

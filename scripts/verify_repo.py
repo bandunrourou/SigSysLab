@@ -120,7 +120,9 @@ def check_reports(root: Path) -> None:
 def check_dist(root: Path) -> None:
     """发布包必须包含主程序、两个 DLL 与纯 ASCII + CRLF 的启动脚本。"""
     dist_root = root / "dist"
-    exes = [p for p in dist_root.rglob("*.exe")] if dist_root.exists() else []
+    # 可选变体包 dist/SigSysLab-<版本>-win64-titlebar/ 与标准包同源，单独校验，不计入主程序
+    variant_dirs = [p for p in dist_root.glob("*titlebar*") if p.is_dir()] if dist_root.exists() else []
+    exes = [p for p in dist_root.rglob("*.exe") if "titlebar" not in str(p.parent)] if dist_root.exists() else []
     if len(exes) != 1:
         fail(f"dist/ 下应恰有 1 个主程序 exe，实际 {len(exes)} 个")
     else:
@@ -156,6 +158,28 @@ def check_dist(root: Path) -> None:
         else:
             total = sum(p.stat().st_size for p in pkgs)
             ok(f"报告模板 templates/*.sigpkg 就位（{len(pkgs)} 份，{total} 字节）")
+
+    # 标题栏变体：启动脚本同样纯 ASCII + CRLF，且默认窗口模式注入为 window
+    for vdir in variant_dirs:
+        vbat = vdir / "启动.bat"
+        if not vbat.exists():
+            fail(f"变体包缺少启动脚本 {vbat}")
+            continue
+        vraw = vbat.read_bytes()
+        if vraw.startswith(b"\xef\xbb\xbf"):
+            fail(f"{vdir.name}/启动.bat 不能带 UTF-8 BOM")
+            continue
+        try:
+            vtext = vraw.decode("ascii")
+        except UnicodeDecodeError:
+            fail(f"{vdir.name}/启动.bat 必须为纯 ASCII")
+            continue
+        if 'set "MODE=window"' not in vtext:
+            fail(f"{vdir.name}/启动.bat 默认模式应为 window（带标题栏）")
+        elif "@VERSION@" in vtext or "@DEFAULT_MODE@" in vtext:
+            fail(f"{vdir.name}/启动.bat 仍有未替换的占位符")
+        else:
+            ok(f"变体包 {vdir.name} 默认带标题栏窗口（启动.bat {len(vraw)} 字节）")
 
 
 

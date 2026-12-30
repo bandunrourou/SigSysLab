@@ -2,11 +2,13 @@
 rem ===================================================================
 rem  SigSysLab v0.3.0 - launcher for the offline green package
 rem  Double-click: start the local service (minimized), then open the
-rem  UI full screen (Edge/Chrome kiosk window, no title bar, no tabs).
+rem  UI in the mode fixed at packaging: kiosk full screen (no title bar)
+rem  or a titled app window (title bar, no address bar, no tabs).
 rem
 rem  Optional switches (run from cmd):
 rem    /tab         open in a normal browser tab instead
-rem    /window      open in an app window (no address bar, not full screen)
+rem    /window      open in an app window (title bar, no address bar, not full screen)
+rem    /full        force the kiosk full screen (no title bar); default is set at packaging
 rem    /nobrowser   start the service only
 rem    /netinfo     print the LAN address for student machines and exit
 rem    /probe       print the detected browser and exit
@@ -20,6 +22,7 @@ if /i "%~1"=="/window" set "MODE=window"
 if /i "%~1"=="/nobrowser" set "MODE=none"
 if /i "%~1"=="/netinfo" set "MODE=netinfo"
 if /i "%~1"=="/probe" set "MODE=probe"
+if /i "%~1"=="/full" set "MODE=fullscreen"
 
 set "APP="
 if exist "%~dp0SigSysLab.exe" set "APP=%~dp0SigSysLab.exe"
@@ -76,7 +79,7 @@ exit /b 0
 
 :openwindow
 start "" "%BROWSER%" --app="%URL%" --window-size=1440,900
-echo App window opened (no address bar, no tab strip).
+echo App window opened (title bar, no address bar, no tabs).
 exit /b 0
 
 :openfull

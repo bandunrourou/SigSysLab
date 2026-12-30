@@ -54,7 +54,7 @@
 
 1. **并发压测（M3-1）**：内核自带 `bench` 子命令（纯仓颉，用 `spawn` 起 worker，不引外部压测框架）。`SigSysLab.exe bench 40 20` 让 40 个并发各跑 20 轮**学生真实链路**（参数解析 → `n=2048` FFT / RK4 积分 → 序列与指标组装），输出 `count/p50/p95/p99/max/mean` 与结论。本机 24 逻辑核实测：40 并发 FFT P50 59.5 / P95 367.0 ms，80 并发 FFT P50 130.5 / P95 662.9 ms（P95 全在 800 ms 通过线内，P99 在 80 并发时 1072.3 ms，余量说明见 [docs/perf-http.md](docs/perf-http.md)）。HTTP 层另用系统自带 `curl --parallel` 打 40/80 并发各 200 请求：P95 112.7 / 224.1 ms，吞吐 456.9 / 362.4 req/s。
 2. **布局与截图回归（M3-2）**：`tools/regress.ps1` 一条命令跑完 20 个页面状态（总览 + 9 个讲义 + 9 个仿真台 + 教师看板）× 1280×720 / 1440×900 / 2560×1440 三档，断言「无页面滚动条 + 文字不被裁切」，再在 1440×900 逐像素比对 `docs/regress-baseline/`，差异超 0.3% 输出差异图。报告在 [docs/regress-report.md](docs/regress-report.md)。这一轮正是靠它发现 720p 下副图卡被 `overflow:hidden` 静默裁掉 10px，改 CSS 后全绿。
-3. **绿色包与分发（M3-3）**：`tools/package.ps1` 从 `cjpm.toml` 取版本，一次产出 `dist/SigSysLab-v<版本>-win64/`（exe + 2 个运行时 DLL + LICENSE + `启动.bat` + `使用说明.txt` + 9 份模板）、同名 zip 和 `SHA256SUMS.txt`，并内置「恰 1 个 exe / 2 个 DLL / 9 份模板 / `启动.bat` 纯 ASCII」断言。`tools/deploy-classroom.ps1 -MachinesFile lab.csv` 用 robocopy 镜像到各机房机器、逐文件核对 SHA-256、可 `-Start` 让每台机器起服务，输出去 `docs/deploy-report.md`。
+3. **绿色包与分发（M3-3）**：`tools/package.ps1` 从 `cjpm.toml` 取版本，一次产出 `dist/SigSysLab-v<版本>-win64/`（exe + 2 个运行时 DLL + LICENSE + `启动.bat` + `使用说明.txt` + 9 份模板）、同名 zip 和 `SHA256SUMS.txt`，并内置「恰 1 个 exe / 2 个 DLL / 9 份模板 / `启动.bat` 纯 ASCII / 占位符全部替换」断言。加 `-TitleBar` 再出一份「带标题栏」变体（`...-win64-titlebar/` + zip + `SHA256SUMS-titlebar.txt`）：`启动.bat` 的默认窗口模式由打包时注入（`@DEFAULT_MODE@` → `fullscreen` 或 `window`），变体双击后是带标题栏的独立应用窗口，包内 `/full` 仍可切回无边栏全屏。`tools/deploy-classroom.ps1 -MachinesFile lab.csv` 用 robocopy 镜像到各机房机器、逐文件核对 SHA-256、可 `-Start` 让每台机器起服务，输出去 `docs/deploy-report.md`。
 4. **自检扩到 36 项**：新增「分位口径 1..100 自检 + 2 worker 冒烟计数守恒」，`selftest` 仍 0 失败。
 5. **截图回归为什么可信**：脚本先把固定身份写进 `localStorage`（否则首访「登记班级·学号·姓名」遮罩会带着淡入动画进基线），再等 `document.fonts.ready`、连拍至两帧字节一致才落盘——不这么做，同一个讲义状态会在 0.06% 和 11.7% 之间乱跳，回归就等于没跑。
 
@@ -97,7 +97,7 @@ SigSysLab-v0.3.0-win64/
 ├─ SigSysLab.exe              主程序（内核 + HTTP + 内嵌前端）
 ├─ libcangjie-runtime.dll     仓颉运行时，必须与 exe 同目录
 ├─ libboundscheck.dll         仓颉运行时依赖
-├─ 启动.bat                    双击启动：最小化起服务 + 全屏开浏览器（可带 /tab /window /nobrowser /netinfo）
+├─ 启动.bat                    双击启动：最小化起服务 + 按包内默认模式开界面（可带 /tab /window /full /nobrowser /netinfo）
 ├─ 使用说明.txt                端口、入口链接、教师口令、局域网学生访问、常见问题
 ├─ templates/                 9 份报告模板容器（*.sigpkg），缺了「下载报告」会 404
 └─ LICENSE
@@ -394,6 +394,7 @@ SigSysLab.exe bench 40 20        # 并发压测：40 个 worker 各 20 轮（n=2
 | 全量回归 | `.\tools\regress.ps1` | 20 个状态 × 三档分辨率的零滚动条/无裁切断言 + 1440×900 逐像素比对，报告 `docs/regress-report.md`；`-UpdateBaseline` 重拍基线，`-Only doc-gibbs` 单跑 |
 | 并发压测 | `main.exe bench 40 20` / `.\tools\bench_http.ps1` | 内核侧走 `spawn` 多 worker，HTTP 侧用 `curl --parallel`；数据记入 `docs/perf-http.md` |
 | 打包发布 | `.\tools\package.ps1` | 产出 `dist/SigSysLab-v<版本>-win64/`、同名 zip 与 `SHA256SUMS.txt`，版本取自 `cjpm.toml` |
+| 打包（含标题栏变体） | `.\tools\package.ps1 -TitleBar` | 额外产出 `dist/SigSysLab-v<版本>-win64-titlebar/`（双击开有标题栏的应用窗口）与同名 zip，清单 `SHA256SUMS-titlebar.txt`；两份包内容一致，只差 `启动.bat` 的默认窗口模式 |
 | 机房分发 | `.\tools\deploy-classroom.ps1 -MachinesFile lab.csv` | robocopy 镜像到 `\\<主机>\C$\SigSysLab`，逐文件核对 SHA-256，`-Start` 远程起服务 |
 
 GitHub Actions（`.github/workflows/ci.yml`）在 Linux 上跑仓库校验，在 Windows 上直接运行 `dist/` 里的 exe 做 `selftest` 与 `experiments` 检查。
