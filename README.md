@@ -7,14 +7,14 @@
 
 基于 **仓颉编程语言（Cangjie 1.0.6）** 的信号与系统交互式虚拟仿真实验平台
 
-![Cangjie](https://img.shields.io/badge/Cangjie-1.0.6-blue) ![Release](https://img.shields.io/badge/Release-v0.1.1%20dev-orange) ![Self--test](https://img.shields.io/badge/Self--test-30%2F30-green) ![One--screen](https://img.shields.io/badge/UI-%E4%B8%80%E5%B1%8F%E6%97%A0%E6%BB%9A%E5%8A%A8%E6%9D%A1-9cf) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-orange)
+![Cangjie](https://img.shields.io/badge/Cangjie-1.0.6-blue) ![Release](https://img.shields.io/badge/Release-v0.1.1-green) ![Self--test](https://img.shields.io/badge/Self--test-30%2F30-green) ![One--screen](https://img.shields.io/badge/UI-%E4%B8%80%E5%B1%8F%E6%97%A0%E6%BB%9A%E5%8A%A8%E6%9D%A1-9cf) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-orange)
 
 </div>
 
 > **最新预发布 [v0.1.1 Pre-release](https://github.com/bandunrourou/SigSysLab/releases/tag/v0.1.1)** ·
 > [下载 Windows x64 绿色包（zip，2.6 MB）](https://github.com/bandunrourou/SigSysLab/releases/download/v0.1.1/SigSysLab-v0.1.1-win64.zip) ·
 > [GitCode 镜像](https://gitcode.com/bandun/SigSysLab) ·
-> SHA-256 `108128a046247bce79f17e06600a8943cad5bc176d928cde1ff2932e1d640bba`
+> SHA-256 `af8d5ee2197e4e981bacdb8581ceed9df7082182d49602caf89456d1c8eea795`
 >
 > 版本编号自 **v0.0.6** 起改用 `0.0.x` 预发布序列；**v0.1.0 起新增接口（`POST /submit`、参数种子），按 spec §11.2 升到 `0.1.x`**。上一版预发布为 [v0.1.0](https://github.com/bandunrourou/SigSysLab/releases/tag/v0.1.0)，上一版正式发布仍是 [v1.0.6](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.6)。
 

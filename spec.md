@@ -274,7 +274,7 @@ data/
 | 1 | `.\tools\build_assets.ps1` | 输出 `web_assets.cj 已生成：N 个资源` |
 | 2 | `cjpm build` | `cjpm build success`，0 warning |
 | 3 | `main.exe selftest` | `30 通过, 0 失败`（新增断言后数量同步增长） |
-| 4 | `python scripts/verify_repo.py` | 全部 `[ OK ]`，末行「全部校验通过」 |
+| 4 | `python scripts/verify_repo.py` | 全部 `[ OK ]`，末行「全部校验通过」（含「总览页自检项数 = `selftest` 实际通过项数」） |
 | 5 | `.\tools\cdp_smoke.ps1` | 三视图切换无控制台报错 |
 | 6 | `.\tools\cdp_probe.ps1` | 1280×720 / 1920×1080 / 2560×1440 溢出量 = 0 |
 | 7 | 截图口径抽查 | 至少 3 个实验的仿真台截图与图注一致 |

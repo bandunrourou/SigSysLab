@@ -16,6 +16,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import re
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -148,6 +149,35 @@ def check_dist(root: Path) -> None:
             ok(f"启动.bat 纯 ASCII + CRLF（{len(raw)} 字节）")
 
 
+def check_selftest_kpi(root: Path) -> None:
+    """总览页「内核自检项」的数字必须等于发布包 selftest 实际通过项数。"""
+    index_html = root / "web" / "index.html"
+    match = re.search(r"<b>(\d+)</b><span>内核自检项</span>", index_html.read_text(encoding="utf-8", errors="ignore"))
+    if not match:
+        fail("web/index.html 找不到「内核自检项」数字")
+        return
+    claimed = int(match.group(1))
+    exes = sorted((root / "dist").rglob("*.exe")) if (root / "dist").exists() else []
+    if not exes:
+        fail("dist/ 下没有可运行的主程序，无法核对自检项数")
+        return
+    try:
+        proc = subprocess.run(
+            [str(exes[0]), "selftest"], cwd=str(exes[0].parent),
+            capture_output=True, timeout=180,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        fail(f"无法运行 selftest 核对自检项数：{exc}")
+        return
+    passed = proc.stdout.count(b"[PASS]")
+    if passed == 0:
+        fail("selftest 未输出 [PASS] 行，无法核对自检项数")
+    elif passed != claimed:
+        fail(f"总览页写「{claimed} 项」内核自检，实际 selftest 通过 {passed} 项")
+    else:
+        ok(f"总览页自检项数与 selftest 一致（{passed} 项）")
+
+
 def check_license(root: Path) -> None:
     lic = root / "LICENSE"
     if lic.exists() and "MIT License" in lic.read_text(encoding="utf-8", errors="ignore"):
@@ -162,6 +192,7 @@ def main() -> int:
     check_embedded_assets(root)
     check_reports(root)
     check_dist(root)
+    check_selftest_kpi(root)
     check_license(root)
     print()
     if failures:
