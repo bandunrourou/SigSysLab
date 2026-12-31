@@ -7,16 +7,16 @@
 
 基于 **仓颉编程语言（Cangjie 1.0.6）** 的信号与系统交互式虚拟仿真实验平台
 
-![Cangjie](https://img.shields.io/badge/Cangjie-1.0.6-blue) ![Release](https://img.shields.io/badge/Release-v0.3.0-green) ![Self--test](https://img.shields.io/badge/Self--test-36%2F36-green) ![One--screen](https://img.shields.io/badge/UI-%E4%B8%80%E5%B1%8F%E6%97%A0%E6%BB%9A%E5%8A%A8%E6%9D%A1-9cf) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-orange)
+![Cangjie](https://img.shields.io/badge/Cangjie-1.0.6-blue) ![Release](https://img.shields.io/badge/Release-v0.4.0-green) ![Self--test](https://img.shields.io/badge/Self--test-36%2F36-green) ![One--screen](https://img.shields.io/badge/UI-%E4%B8%80%E5%B1%8F%E6%97%A0%E6%BB%9A%E5%8A%A8%E6%9D%A1-9cf) ![License](https://img.shields.io/badge/License-MIT-blue) ![Platform](https://img.shields.io/badge/Platform-Windows%20x64-orange)
 
 </div>
 
-> **最新预发布 v0.3.0 Pre-release** ·
+> **最新预发布 v0.4.0 Pre-release** ·
 > [下载 Windows x64 绿色包（zip）](https://github.com/bandunrourou/SigSysLab/releases) ·
 > [GitCode 镜像](https://gitcode.com/bandun/SigSysLab) ·
 > 包内 `SHA256SUMS.txt` 列出每个文件的 SHA-256
 >
-> 版本编号自 **v0.0.6** 起改用 `0.0.x` 预发布序列；v0.1.0 起新增接口按 `0.1.x` 递增，v0.2.0 补上评分与报告（M2），**v0.3.0 补上机房可运维（M3）**。上一版预发布为 [v0.2.0](https://github.com/bandunrourou/SigSysLab/releases/tag/v0.2.0)，上一版正式发布仍是 [v1.0.6](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.6)。
+> 版本编号自 **v0.0.6** 起改用 `0.0.x` 预发布序列；v0.1.0 起新增接口按 `0.1.x` 递增，v0.2.0 补上评分与报告（M2），v0.3.0 补上机房可运维（M3），**v0.4.0 补上入口门禁并把引导参数交回学生手动设置（M2-5）**。上一版预发布为 [v0.3.0](https://github.com/bandunrourou/SigSysLab/releases/tag/v0.3.0)，上一版正式发布仍是 [v1.0.6](https://github.com/bandunrourou/SigSysLab/releases/tag/v1.0.6)。
 
 <p align="center">
   <img src="docs/shot-home.png" alt="SigSysLab 总览页" width="960">
@@ -32,7 +32,7 @@
 
 ## 目录
 
-- [v0.3.0 更新要点](#changelog)
+- [v0.4.0 更新要点](#changelog)
 - [快速开始](#quick-start)
 - [教师：一节课怎么用](#teacher-flow)
 - [实验清单](#experiments)
@@ -47,6 +47,15 @@
 - [许可证](#license)
 
 <a id="changelog"></a>
+
+## v0.4.0 更新要点（M2-5 门禁 + 引导参数交回学生）
+
+这一版只做两件教学上的事：**不让没准备的学生直接进仿真台**，**不让平台替学生把参数调好**。两件事都不引入账号体系、不引数据库，身份仍是学生自填的班级/学号/姓名。
+
+1. **进仿真台的门禁（M2-5）**：学生必须「先登录 → 答对当前实验的全部随堂测验题」才能进仿真台。判定由内核 `GET /gate` 给出，依据是 `data/<班级>/<实验>/<学号>.jsonl` 里的判分记录，所以**换浏览器、清缓存、换机器都不影响结论**；未解锁时顶栏「仿真台」页签带红色「锁」，登录框改标题为「先登录，再进仿真台」，随堂测验换成不可关闭的门禁版（答对全部才出现可点的「进入仿真台」）。所有入口（页签、总览按钮、讲义页按钮、`?page=sim` 深链、左栏切实验）收敛到同一个门禁函数，切实验要按新实验重新核验；顶栏改身份会重新核验，不通过退回讲义页。教师带 `?token=`（口令同看板）直接通行，课上演示不必做题；内核没连时退回本地进度核对，并在提示里注明「未自动核验」，既不静默放行也不静默拦截。
+2. **引导参数一律由学生自己设置**：删掉了引导面板的「应用此步参数」和参数面板的「恢复默认」，切步与 `?page=sim&step=N` 深链**只换引导、不改参数**；引导里的清单改写为「本步参数（请自己调到这些值）」，只列目标值。连带变化：点「标记完成」时内核判据按学生**真实设置**的参数判定，没调到本步状态就会判不达标、该步不算完成——这才是「动手调参」这条教学要求真正落地的地方。
+3. **修 12 位学号让 `/api` 断流**：学号派生的种子让噪声递推在 Int64 溢出（`OverflowException: mul at lcgNext`），表现为刚进仿真台就「仓颉内核 · 未连接 / Failed to fetch」。现在先把状态折回 `[0, 2147483646]` 再递推，`seed=202308343988`、`202301010101` 均正常；另修浏览器偶发空响应导致的假离线（网络级失败自动重试一次）。
+4. **回归与冒烟**：`docs/regress-baseline/` 20 张基线按新行为（门禁锁标记、参数不再被预设）重拍；新增 `tools/gate_smoke.ps1`，用 headless Edge + CDP 跑完「未登录 → 登录 → 答错 → 答对全题 → 进入 → 刷新 → 切实验 → 改身份 → 教师令牌」8 个场景。
 
 ## v0.3.0 更新要点（M3：机房可运维）
 
@@ -90,10 +99,10 @@
 
 ### 方式 A：绿色发布包（推荐，零依赖）
 
-适用于未安装仓颉工具链的 Windows x64 电脑，**无需联网**。解压 `SigSysLab-v0.3.0-win64.zip` 后目录内共 7 个文件 + 1 个模板目录（另附 `SHA256SUMS.txt` 供核对）：
+适用于未安装仓颉工具链的 Windows x64 电脑，**无需联网**。解压 `SigSysLab-v0.4.0-win64.zip` 后目录内共 7 个文件 + 1 个模板目录（另附 `SHA256SUMS.txt` 供核对）：
 
 ```
-SigSysLab-v0.3.0-win64/
+SigSysLab-v0.4.0-win64/
 ├─ SigSysLab.exe              主程序（内核 + HTTP + 内嵌前端）
 ├─ libcangjie-runtime.dll     仓颉运行时，必须与 exe 同目录
 ├─ libboundscheck.dll         仓颉运行时依赖

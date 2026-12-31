@@ -1,6 +1,6 @@
 @echo off
 rem ===================================================================
-rem  SigSysLab v0.3.0 - launcher for the offline green package
+rem  SigSysLab v0.4.0 - launcher for the offline green package
 rem  Double-click: start the local service (minimized), then open the
 rem  UI in the mode fixed at packaging: kiosk full screen (no title bar)
 rem  or a titled app window (title bar, no address bar, no tabs).
