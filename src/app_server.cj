@@ -236,6 +236,28 @@ public func handleConnection(sock: TcpSocket, webDir: String, lanIp: String, por
             return
         }
 
+        // 入口门禁（M2-5）：GET /gate?class=&exp=&sid=[&token=] → 登录 + 随堂测验是否齐全
+        if (routeOnly == "/gate") {
+            var gq = ""
+            let gparts = path.split("?")
+            if (gparts.size >= 2) { gq = gparts[1] }
+            let gp = Params(gq)
+            let gexp = pStr(gp, "exp", "signal")
+            if (!expKnown(gexp)) {
+                sendResponse(client, "400 Bad Request", "application/json; charset=utf-8",
+                             "{\"ok\":false,\"error\":\"exp 非法\"}".toArray(), cors: cors)
+                return
+            }
+            let gklass = pStr(gp, "class", "")
+            let gsid = pStr(gp, "sid", "")
+            var gtk = pStr(gp, "token", "")
+            if (gtk.size == 0) { gtk = headerValue(req, "x-sigsyslab-token:") }
+            let gteacher = gtk.size > 0 && gtk == token
+            sendResponse(client, "200 OK", "application/json; charset=utf-8",
+                         gateJson(dataDirOf(), gklass, gsid, gexp, gteacher).toArray(), cors: cors)
+            return
+        }
+
         // 截图上传（M2-3）：POST /shot?class=&exp=&sid=&step=，body 为 PNG 原始字节
         if (routeOnly == "/shot") {
             if (method != "POST") {

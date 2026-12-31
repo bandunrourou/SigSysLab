@@ -39,7 +39,7 @@
     <nav class="tabs" id="viewTabs" aria-label="页面视图">
       <button class="tab active" data-view="home"><span>总览</span></button>
       <button class="tab" data-view="doc"><span>实验讲义</span></button>
-      <button class="tab" data-view="sim"><span>仿真台</span></button>
+      <button class="tab" data-view="sim" title="先登录并完成随堂测验才能进入"><span>仿真台</span><i class="tab-lock" id="tabLock" hidden>锁</i></button>
     </nav>
 
     <div class="top-right">
@@ -226,9 +226,6 @@
           <section class="panel params" id="paramsPanel">
             <div class="panel-head"><h2>实验参数</h2><span class="hint" id="ctrlHint">拖动即时重算</span></div>
             <div class="panel-body"><div class="controls" id="controls"></div></div>
-            <div class="panel-foot">
-              <button class="btn ghost sm" id="btnReset">恢复默认</button>
-            </div>
           </section>
 
           <!-- 图表 -->
@@ -283,10 +280,9 @@
               <div class="step-do" id="stepDo" hidden><b>这一小步要做什么</b><span id="stepDoText"></span></div>
               <div class="step-expect"><b>预期现象 / 判据</b><span id="stepExpect"></span></div>
               <div class="step-judge" id="stepJudge" hidden><b>内核判据（自动核验）</b><span id="stepJudgeText"></span></div>
-              <div class="step-preset" id="stepPreset" hidden><b>参数变更</b><div class="preset-chips" id="presetChips"></div></div>
+              <div class="step-preset" id="stepPreset" hidden><b>本步参数（请自己调到这些值）</b><div class="preset-chips" id="presetChips"></div></div>
               <div class="step-actions">
                 <button class="btn ghost sm" id="btnPrev">← 上一步</button>
-                <button class="btn primary sm" id="btnApply">应用此步参数</button>
                 <button class="btn ghost sm" id="btnNext">下一步 →</button>
                 <button class="btn ghost sm" id="btnDone">标记完成</button>
               </div>
@@ -360,7 +356,7 @@
       <div class="howto modal-howto">
         <article class="how"><span class="n">1</span><h3>总览 · 看地图</h3><p>学习路径给出 9 个实验的难度、时长、前置关系；右侧实验栏随时切换实验。</p></article>
         <article class="how"><span class="n">2</span><h3>讲义 · 先理解</h3><p>目标、预备知识、核心公式、原理、观察提示、结论判据、参数速查、思考题与误区；参数速查逐个解释仿真台里每个旋钮的含义。</p></article>
-        <article class="how"><span class="n">3</span><h3>仿真台 · 再动手</h3><p>左侧改参数、中间看图、右侧按步跟随。点「应用此步参数」后对照「预期现象」核对指标，符合就「标记完成」，进度会记住。</p></article>
+        <article class="how"><span class="n">3</span><h3>仿真台 · 再动手</h3><p>左侧改参数、中间看图、右侧按步跟随。照「参数变更」清单自己把参数调到本步状态，对照「预期现象」核对指标，符合就「标记完成」，进度会记住。</p></article>
       </div>
       <div class="modal-note">
         <b>绘图的四个手势</b>
@@ -391,6 +387,7 @@
     </div>
     <div class="modal-body">
       <p class="lead-text">实验记录按「班级 / 实验 / 学号」归档，教师端按班级汇总。信息只存在本机与教学服务器，不上传云端。</p>
+      <p class="gate-line" id="whoGate" hidden>进入仿真台前必须先登录：登录后还需要完成本实验的随堂测验。</p>
       <div class="who-form">
         <label class="fld"><span>班级</span><input id="whoCls" maxlength="20" placeholder="如 信号2301" autocomplete="off"></label>
         <label class="fld"><span>学号</span><input id="whoSid" maxlength="20" placeholder="如 2023010101" autocomplete="off"></label>
@@ -415,12 +412,15 @@
       <button class="modal-x" id="btnCloseQuiz" aria-label="关闭">×</button>
     </div>
     <div class="modal-body">
+      <p class="gate-line" id="quizGate" hidden>本实验随堂测验：已答对 <b id="quizGateDone">0</b> / <b id="quizGateTotal">3</b> 题，
+        全部答对后仿真台自动解锁，才能进入做实验。</p>
       <div class="quiz-list" id="quizList">载入中…</div>
     </div>
     <div class="modal-foot">
       <span class="credit" id="quizFoot">同题可重答，取最高一次计分</span>
       <div class="grow"></div>
       <button class="btn ghost" id="btnQuizAgain">重做</button>
+      <button class="btn primary" id="btnQuizEnter" hidden disabled>进入仿真台 →</button>
       <button class="btn primary" id="btnQuizClose2">知道了</button>
     </div>
   </div>

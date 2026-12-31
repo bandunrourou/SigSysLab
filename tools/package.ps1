@@ -48,7 +48,8 @@ if (-not (Test-Path -LiteralPath $rtDir)) { throw "找不到仓颉运行库目�
 foreach ($f in @($exe, (Join-Path $rtDir 'libcangjie-runtime.dll'),
                  (Join-Path $rtDir 'libboundscheck.dll'),
                  (Join-Path $root 'build\templates'), (Join-Path $root 'packaging\启动.bat'),
-                 (Join-Path $root 'packaging\使用说明.txt'), (Join-Path $root 'LICENSE'))) {
+                 (Join-Path $root 'packaging\使用说明.txt'), (Join-Path $root 'tools\教师看板.bat'),
+                 (Join-Path $root 'LICENSE'))) {
   if (-not (Test-Path -LiteralPath $f)) { throw "缺少打包输入：$f（先跑 cjpm build 与 tools\build_assets.ps1）" }
 }
 $sigpkg = @(Get-ChildItem (Join-Path $root 'build\templates') -Filter *.sigpkg)
@@ -97,6 +98,11 @@ function Build-Package {
   if ($ReadmeNote) { $readme = $readme + ($ReadmeNote -replace "`r`n", "`n") + "`r`n" }
   [IO.File]::WriteAllText((Join-Path $outDir '使用说明.txt'), $readme, (New-Object System.Text.UTF8Encoding($false)))
 
+  # 教师看板.bat：与 tools\ 下同一份，纯 ASCII + CRLF，一键进教师面板
+  $teach = [IO.File]::ReadAllText((Join-Path $root 'tools\教师看板.bat'))
+  $teach = ($teach -replace "`r`n", "`n") -replace "`n", "`r`n"
+  [IO.File]::WriteAllText((Join-Path $outDir '教师看板.bat'), $teach, (New-Object System.Text.ASCIIEncoding))
+
   # 5. 自检：9 份模板、1 个 exe、2 个 dll、bat 全 ASCII 且占位符已替换
   $files = @(Get-ChildItem $outDir -Recurse -File)
   $exeCount = @($files | Where-Object { $_.Extension -eq '.exe' }).Count
@@ -112,6 +118,11 @@ function Build-Package {
   if (-not $batText.Contains("v$ver")) { throw '启动.bat 版本号未替换' }
   if ($batText.Contains('@VERSION@') -or $batText.Contains('@DEFAULT_MODE@')) { throw '启动.bat 还有未替换的 @占位符' }
   if (-not $batText.Contains("set `"MODE=$DefaultMode`"")) { throw "启动.bat 默认模式不是 $DefaultMode" }
+
+  $teachPath = Join-Path $outDir '教师看板.bat'
+  $teachBytes = [IO.File]::ReadAllBytes($teachPath)
+  if (@($teachBytes | Where-Object { $_ -gt 127 }).Count -ne 0) { throw '教师看板.bat 含非 ASCII 字节' }
+  if (-not [IO.File]::ReadAllText($teachPath).Contains('page=teacher')) { throw '教师看板.bat 未指向教师看板' }
 
   # 6. SHA-256 清单
   $lines = @("# $dirName - SHA256SUMS", "# 生成时间：" + (Get-Date -Format 'yyyy-MM-dd HH:mm'), '')

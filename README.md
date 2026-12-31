@@ -54,7 +54,7 @@
 
 1. **并发压测（M3-1）**：内核自带 `bench` 子命令（纯仓颉，用 `spawn` 起 worker，不引外部压测框架）。`SigSysLab.exe bench 40 20` 让 40 个并发各跑 20 轮**学生真实链路**（参数解析 → `n=2048` FFT / RK4 积分 → 序列与指标组装），输出 `count/p50/p95/p99/max/mean` 与结论。本机 24 逻辑核实测：40 并发 FFT P50 59.5 / P95 367.0 ms，80 并发 FFT P50 130.5 / P95 662.9 ms（P95 全在 800 ms 通过线内，P99 在 80 并发时 1072.3 ms，余量说明见 [docs/perf-http.md](docs/perf-http.md)）。HTTP 层另用系统自带 `curl --parallel` 打 40/80 并发各 200 请求：P95 112.7 / 224.1 ms，吞吐 456.9 / 362.4 req/s。
 2. **布局与截图回归（M3-2）**：`tools/regress.ps1` 一条命令跑完 20 个页面状态（总览 + 9 个讲义 + 9 个仿真台 + 教师看板）× 1280×720 / 1440×900 / 2560×1440 三档，断言「无页面滚动条 + 文字不被裁切」，再在 1440×900 逐像素比对 `docs/regress-baseline/`，差异超 0.3% 输出差异图。报告在 [docs/regress-report.md](docs/regress-report.md)。这一轮正是靠它发现 720p 下副图卡被 `overflow:hidden` 静默裁掉 10px，改 CSS 后全绿。
-3. **绿色包与分发（M3-3）**：`tools/package.ps1` 从 `cjpm.toml` 取版本，一次产出 `dist/SigSysLab-v<版本>-win64/`（exe + 2 个运行时 DLL + LICENSE + `启动.bat` + `使用说明.txt` + 9 份模板）、同名 zip 和 `SHA256SUMS.txt`，并内置「恰 1 个 exe / 2 个 DLL / 9 份模板 / `启动.bat` 纯 ASCII / 占位符全部替换」断言。加 `-TitleBar` 再出一份「带标题栏」变体（`...-win64-titlebar/` + zip + `SHA256SUMS-titlebar.txt`）：`启动.bat` 的默认窗口模式由打包时注入（`@DEFAULT_MODE@` → `fullscreen` 或 `window`），变体双击后是带标题栏的独立应用窗口，包内 `/full` 仍可切回无边栏全屏。`tools/deploy-classroom.ps1 -MachinesFile lab.csv` 用 robocopy 镜像到各机房机器、逐文件核对 SHA-256、可 `-Start` 让每台机器起服务，输出去 `docs/deploy-report.md`。
+3. **绿色包与分发（M3-3）**：`tools/package.ps1` 从 `cjpm.toml` 取版本，一次产出 `dist/SigSysLab-v<版本>-win64/`（exe + 2 个运行时 DLL + LICENSE + `启动.bat` + `教师看板.bat` + `使用说明.txt` + 9 份模板）、同名 zip 和 `SHA256SUMS.txt`，并内置「恰 1 个 exe / 2 个 DLL / 9 份模板 / 两个 bat 纯 ASCII / 占位符全部替换」断言。加 `-TitleBar` 再出一份「带标题栏」变体（`...-win64-titlebar/` + zip + `SHA256SUMS-titlebar.txt`）：`启动.bat` 的默认窗口模式由打包时注入（`@DEFAULT_MODE@` → `fullscreen` 或 `window`），变体双击后是带标题栏的独立应用窗口，包内 `/full` 仍可切回无边栏全屏。`tools/deploy-classroom.ps1 -MachinesFile lab.csv` 用 robocopy 镜像到各机房机器、逐文件核对 SHA-256、可 `-Start` 让每台机器起服务，输出去 `docs/deploy-report.md`。
 4. **自检扩到 36 项**：新增「分位口径 1..100 自检 + 2 worker 冒烟计数守恒」，`selftest` 仍 0 失败。
 5. **截图回归为什么可信**：脚本先把固定身份写进 `localStorage`（否则首访「登记班级·学号·姓名」遮罩会带着淡入动画进基线），再等 `document.fonts.ready`、连拍至两帧字节一致才落盘——不这么做，同一个讲义状态会在 0.06% 和 11.7% 之间乱跳，回归就等于没跑。
 
@@ -98,6 +98,7 @@ SigSysLab-v0.3.0-win64/
 ├─ libcangjie-runtime.dll     仓颉运行时，必须与 exe 同目录
 ├─ libboundscheck.dll         仓颉运行时依赖
 ├─ 启动.bat                    双击启动：最小化起服务 + 按包内默认模式开界面（可带 /tab /window /full /nobrowser /netinfo）
+├─ 教师看板.bat                双击直进教师面板（服务没起就自动起，可带 /class /exp /token /port /start /url）
 ├─ 使用说明.txt                端口、入口链接、教师口令、局域网学生访问、常见问题
 ├─ templates/                 9 份报告模板容器（*.sigpkg），缺了「下载报告」会 404
 └─ LICENSE
@@ -131,7 +132,7 @@ cd D:\wbSpace\SigSysLab
 ## 教师：一节课怎么用
 
 1. **教师机起服务**：双击 `启动.bat`（或 `main.exe serve 8771`）。控制台会打印三行地址——本机 `http://127.0.0.1:8771/`、**学生访问 `http://<局域网IP>:8771/`**、教师看板 `http://127.0.0.1:8771/?page=teacher&token=teacher`。IP 是内核扫 `ipconfig` 自动挑出的私有网段地址（跳过 `127.` 与自动分配的 `169.254.`），不对就 `set SIGSYSLAB_LAN=192.168.2.32` 后再启动；也可随时 `main.exe netinfo` 查一次。
-2. **学生机进页面**：同一局域网内用浏览器打开「学生访问」地址，登记班级 · 学号 · 姓名后即可做实验。记录落在教师机的 `data\<班级>\<实验>\<学号>.jsonl`。
+2. **学生机进页面**：同一局域网内用浏览器打开「学生访问」地址，按「登录（班级 · 学号 · 姓名）→ 随堂测验 → 仿真台」的顺序走：随堂测验全部答对之前，「仿真台」页签带锁、点不进去。记录落在教师机的 `data\<班级>\<实验>\<学号>.jsonl`。
 3. **过判据才准标完成**：仿真台每个有判据的步骤，点「标记完成」会先过内核判据；不达标时判据块转红写明差多少，并记一条失败，避免「一路点完成但没看波形」。讲义页右上角「随堂测验」是内核判分的思考题（单选/多选/数值填空，答错给解析），仿真台的「上报截图」把当前波形合成 1440×900 PNG 存到教师机的 `data` 下，报告与归档都用这张图。
 4. **看板看进度**：教师机打开 `?page=teacher`，输入口令（缺省 `teacher`，可用 `set SIGSYSLAB_TOKEN=你的口令` 改；口令会随 URL 保存，刷新免再输），按班级 / 实验筛选，看每人完成步数、达标率、提交与失败次数、最近提交时间、用时。
 5. **课后出报告与归档**：看板每行「下载报告」出该生的 `.docx`（参数、指标、截图、判据结论已填好，第三/五/八章的示例文风段落请学生按本人实测改写）；「归档 ZIP」把全班打成一个压缩包——每人 `报告.docx + 结果.json + 截图/`，根目录附 13 列 `成绩.csv` 与 `归档说明.txt`。评分口径与权重见仓库根 `rubric.json`（步骤 40 + 指标 30 + 思考题 20 + 报告 10），改权重只改这一份文件。
@@ -225,10 +226,11 @@ SigSysLab/
 │  ├─ regress.ps1           布局与截图回归（20 状态 × 三档 + 逐像素比对）
 │  ├─ package.ps1           绿色包打包（dist + zip + SHA256SUMS）
 │  ├─ deploy-classroom.ps1  机房批量分发与逐机哈希核对
+│  ├─ 教师看板.bat           一键进教师面板（自检服务、可选班级/实验/口令，随绿色包分发）
 │  └─ cdp_smoke.ps1         前端冒烟测试（控制台报错、关键 DOM）
 ├─ scripts/                 仓库校验：verify_repo.py、社交预览生成
 ├─ packaging/               打包源文件：启动.bat、使用说明.txt（含 @VERSION@ 占位）
-├─ dist/                    绿色发布包（exe + 运行时 DLL + templates/ + 启动.bat + SHA256SUMS.txt）
+├─ dist/                    绿色发布包（exe + 运行时 DLL + templates/ + 启动.bat + 教师看板.bat + SHA256SUMS.txt）
 ├─ build/templates/         9 份 .sigpkg 模板容器（由 prepare_templates.py 生成）
 ├─ assets/                  报告用图：report-overview.png、report-placeholder.png
 ├─ data/                    学生提交记录（运行时生成，按班级/实验/学号分目录，已忽略）
@@ -247,9 +249,10 @@ SigSysLab/
 - **三个视图**：顶部导航或 URL 直达——`?page=home`（总览）、`?exp=gibbs&page=doc`（讲义）、`?exp=gibbs&page=sim&step=1`（仿真台第 1 步）；教师端另有 `?page=teacher`（看板，需口令）。
 - **拖动即时重算**：参数面板上的滑杆/下拉变更后立刻请求内核并重绘，右上角显示「引擎响应 xx ms」。
 - **图表操作**：悬停显示读数，滚轮缩放时间轴，按住拖动平移，双击复位；点图例可临时隐藏曲线；「保存图片」导出当前视图 PNG。
-- **分步引导**：仿真台右侧 5–8 步引导，每步给出「这一小步要做什么 / 预期现象 / 内核判据」，可用「应用此步参数」一键对齐参数，串成一条完整实验路径。
+- **分步引导**：仿真台右侧 5–8 步引导，每步给出「这一小步要做什么 / 预期现象 / 内核判据」，并列出一份「参数变更」清单——**参数一律由学生在左侧面板自己动手调到位**（不提供一键套用，页面上也没有「恢复默认」），串成一条完整实验路径。
 - **课中检查点**：有判据的步骤「标记完成」前会被内核核验——达标才置完成，不达标则判据块转红写明「实测 0.251 高于上界 0.240」，并记一条失败；无判据的步骤以图上现象为准放行。
 - **学生身份**：首次进入弹「登记班级 · 学号 · 姓名」，存 `localStorage`，顶栏常驻显示并可随时修改；学号即参数种子。
+- **进仿真台的门禁**：学生必须**先登录、并答对当前实验的全部随堂测验题**才允许进仿真台做实验——未登录先弹登录框（「登录并继续」），登录后直接弹门禁版测验（标题写明「进入仿真台前必须完成」，不可关闭，答对全部才出现可点的「进入仿真台」）；顶栏「仿真台」页签在未解锁时带红色「锁」标记。结论由内核 `/gate` 按 `data/<班级>/<实验>/<学号>.jsonl` 里的判分记录给出，所以换浏览器、清缓存、换机器都不影响判断；顶栏改过身份会重新核验，不通过就退回讲义页。教师带 `?token=`（口令同看板）可直接通行，方便上课演示。
 - **记录本步**：点「标记完成」时把当前参数、指标与判定 `POST /submit` 到后端，落 `data/<班级>/<实验>/<学号>.jsonl`；接口失败只提示、不影响仿真。
 - **教师看板**：`?page=teacher` 一个页面看全班——班级/实验两级筛选、汇总 KPI、逐人明细，导出 CSV；不需要学生身份，也不需要实验栏。
 - **进度本地保存**：完成情况写入 `localStorage`（`sigsyslab.progress.v1`），左侧实验列表与底部进度条同步。
@@ -268,7 +271,7 @@ SigSysLab/
 
 ## 引导与学习路径
 
-9 个实验共 **54 步**、**205 分钟**：01→09 由「看波形」到「看变换域」再到「看状态」，每步都可在仿真台点「应用此步参数」直接复现。引导书同时以 JSON 内嵌在 API 响应的 `guide` 字段中，便于二次开发或生成讲义文档。
+9 个实验共 **54 步**、**205 分钟**：01→09 由「看波形」到「看变换域」再到「看状态」，每步都列出要调的参数，学生在参数面板里自己设置到位。引导书同时以 JSON 内嵌在 API 响应的 `guide` 字段中，便于二次开发或生成讲义文档。
 
 <a id="api"></a>
 
@@ -363,6 +366,22 @@ GET  /archive.zip?token=&class=&exp=       → application/zip（全班归档）
 - **报告**：填 `参数预设 / 实测指标 / 现象解释 / 身份 / 全部截图` 五类位置，图片数量与版式不变；命中判据的步骤追加「内核判据「…」核验为达标/未达标」。模板来自随包的 `templates/*.sigpkg`（缺失返回 404），生成结果同时落 `data/<班级>/<实验>/<学号>/报告.docx`。
 - **归档**：每人 `报告.docx + 结果.json + 截图/shot-N.png`，根目录 13 列 `成绩.csv`（UTF-8 BOM）与 `归档说明.txt`；ZIP 由仓颉自写（store、CRC32、固定 1980-01-01 时间戳，同输入同字节）。
 - 口令：`/board`、`/export.csv`、`/report`、`/archive.zip` 需 `?token=` 或 `X-SigSysLab-Token`；`/quiz`、`/rubric`、`/shot` 学生端可直连（`/shot` 只校验班级/学号/实验/步号合法性）。
+
+### 入口门禁 `GET /gate`
+
+```
+GET /gate?class=信号2301&exp=gibbs&sid=2023010101        → 学生自身的入口状态
+GET /gate?exp=gibbs&token=teacher                         → 教师口令直接放行
+```
+
+```jsonc
+{ "ok": true, "exp": "gibbs", "logged": true, "total": 3, "done": 2,
+  "missing": [3], "teacher": false, "allow": false }
+```
+
+- `allow` = 已登录且本实验随堂测验**全部答对**，或口令正确（此时 `teacher:true`）；`missing` 是还没答对的题号，前端直接显示「已答对 2 / 3 题」。
+- 判定只读 `verdict:"quiz"` 且 `score > 0` 的记录，同一题重答多次只算一次；`class` / `sid` 缺失或含路径穿越字符一律按未登录处理。
+- 这是教学流程门禁，不是账号体系：身份仍是学生自填的班级/学号，只用于把记录归到本人名下。
 
 ### 命令行（同一个 exe）
 

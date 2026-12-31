@@ -150,6 +150,24 @@ def check_dist(root: Path) -> None:
         else:
             ok(f"启动.bat 纯 ASCII + CRLF（{len(raw)} 字节）")
 
+        # 教师看板.bat 随包分发：一键进教师面板，同样必须纯 ASCII
+        tb = exe.parent / "教师看板.bat"
+        if not tb.exists():
+            fail(f"缺少教师看板脚本 {tb}")
+        else:
+            traw = tb.read_bytes()
+            try:
+                ttext = traw.decode("ascii")
+            except UnicodeDecodeError:
+                fail("教师看板.bat 必须为纯 ASCII")
+            else:
+                if "\r\n" not in ttext or ttext.replace("\r\n", "").find("\n") != -1:
+                    fail("教师看板.bat 必须使用 CRLF 换行")
+                elif "page=teacher" not in ttext:
+                    fail("教师看板.bat 未指向教师看板")
+                else:
+                    ok(f"教师看板.bat 纯 ASCII + CRLF（{len(traw)} 字节）")
+
         # M2-3：报告模板随包分发，缺了 /report 直接 404，且必须是 9 份
         tdir = exe.parent / "templates"
         pkgs = sorted(tdir.glob("*.sigpkg")) if tdir.exists() else []

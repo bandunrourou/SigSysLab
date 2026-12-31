@@ -1,7 +1,7 @@
 ﻿# CDP 交互冒烟测试：在 headless Edge 中真实点击/悬浮/缩放，断言前端行为
 $ErrorActionPreference = 'Stop'
 $edge = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-$url  = "http://127.0.0.1:8771/?exp=fourier&page=sim&step=2"
+$url  = "http://127.0.0.1:8771/?exp=fourier&page=sim&step=2&token=teacher"
 $proc = Start-Process $edge -ArgumentList @(
   "--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-port=9223",
   "--window-size=1440,1000", $url
@@ -71,7 +71,9 @@ Log "reset" (Eval "(function(){var c=document.getElementById('subChart');c.dispa
 Log "markDone" (Eval "document.getElementById('btnDone').click(), JSON.stringify(JSON.parse(localStorage.getItem('sigsyslab.progress.v1')||'{}'))")
 Log "guidePct" (Eval "document.getElementById('rpPct').textContent")
 Log "nextStep" (Eval "document.getElementById('btnNext').click(), document.getElementById('stepTitle').textContent")
-Log "apply" (Eval "document.getElementById('btnApply').click(), document.getElementById('statusText').textContent")
+# 参数只由学生自己设置：一键套用 / 恢复默认两个入口必须不存在，且切步不得改动参数
+Log "noOneClick" (Eval "(!document.getElementById('btnApply') && !document.getElementById('btnReset')) ? 'gone' : 'still-there'")
+Log "paramUntouched" (Eval "(function(){var g=function(){var o={};document.querySelectorAll('#controls input[type=range],#controls select').forEach(function(e){o[e.id]=e.value});return JSON.stringify(o)};var a=g();document.getElementById('btnNext').click();return a===g()?'same':'changed';})()")
 
 # 导出能力
 Log "exportApi" (Eval "typeof Charts.snapshot + '/' + typeof Charts.toPNG + '/' + !!document.getElementById('btnExport')")

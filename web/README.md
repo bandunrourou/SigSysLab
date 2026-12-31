@@ -44,7 +44,15 @@ web/
 | 仿真台 `sim` | 参数栏 / 图表区 / 引导栏 三栏                                      | `?exp=xxx&page=sim&step=N` |
 | 教师 `teacher` | 筛选（班级 / 实验）+ 汇总 KPI + 学生明细表（表内滚动）              | `?page=teacher&token=xxx` |
 
-`step=N` 会自动套用该步的 `preset` 参数，分享链接即可复现同一现象。
+`step=N` 只把引导定位到第 N 步，**不会替学生改参数**：该步要调哪些参数由「参数变更」清单列出，学生在参数面板里自己动手设置。
+
+### 进仿真台的门禁（M2-5）
+
+`sim` 是受控视图：`setView('sim')` 发现 `gate.allow` 为假时不会切过去，而是转 `enterSim()` ——
+未登录先弹登录框（`showWho(true, 'gate')`），已登录则直接弹门禁版随堂测验（`openQuiz(true)`，
+不可关闭、答对全题才放出「进入仿真台」）。判定来自内核 `GET /gate`（按 `data/<班级>/<实验>/<学号>.jsonl`
+里的判分记录，换浏览器/清缓存仍成立），顶栏「仿真台」未解锁时带红色「锁」标记。
+新增入口（按钮、深链、快捷键）时不必各自判断，一律走 `setView` / `enterSim` 即可，门禁只有一处。
 
 ## 单屏约束（不许出现滚动条）
 
@@ -104,7 +112,7 @@ GET /api?exp=<key>&<参数>  →  { series[], metrics[], hints[], guide{} }
 
 
 
-* 引导步骤条：点任一步即跳转并套用该步参数；「应用此步参数」把 `preset` 写进控件。
+* 引导步骤条：点任一步只切换引导内容，**不改参数**——`preset` 仅用于渲染「参数变更」清单（`presetKeys` → `#presetChips`），每一步的参数都由学生在左侧参数面板里自己动手调；深链 `?page=sim&step=N` 同样只定位到第 N 步的引导。前端不提供「一键套用本步参数 / 恢复默认」，`applyPreset` 已移除，避免绕过动手调参这一步。
 
 * 课中检查点（M1-4）：`markDone()` 先 `GET /check?exp&step&<参数>&seed`，`pass=false` 时不置完成、把 `#stepJudge` 转红写入 `msg`（实测值与上下界差），并联带 `POST /submit` 记一条 `fail`；`judged=false` 直接放行；内核不可达时明确提示「未自动核验」再放行。前端只消费 `pass / actual / msg`，**判据阈值一律留在内核**。
 

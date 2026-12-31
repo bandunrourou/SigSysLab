@@ -183,11 +183,15 @@
       : '登记学号后自动派生，用于个体化参数扰动与结果复现';
   }
 
-  function showWho(force) {
+  function showWho(force, mode) {
     var mask = $('whoModal');
     if (!mask) return;
     var w = who();
     if (w && !force) { mask.hidden = true; return; }
+    gate.whoMode = (mode === 'gate');
+    if ($('whoGate')) $('whoGate').hidden = !gate.whoMode;
+    if ($('whoTitle')) $('whoTitle').textContent = gate.whoMode ? '先登录，再进仿真台' : '登记班级 · 学号 · 姓名';
+    if ($('btnWhoSave')) $('btnWhoSave').textContent = gate.whoMode ? '登录并继续' : '保存并进入';
     $('whoCls').value = w ? w.cls : '';
     $('whoSid').value = w ? w.sid : '';
     $('whoNameInput').value = w ? w.name : '';
@@ -215,7 +219,19 @@
     $('whoModal').hidden = true;
     setSubmitTag('');
     toast('已登记：' + name + ' · ' + cls + ' · ' + sid);
+    /* 换了身份就等于换了门禁：答对记录按「班级 + 学号」重新核验 */
+    gate.checked = false;
+    gate.allow = false;
+    gate.done = 0;
+    gate.total = 0;
+    paintGateLock();
     compute();
+    if (gate.whoMode) {
+      gate.whoMode = false;
+      enterSim();              // 登录完成 → 继续核验随堂测验
+      return;
+    }
+    if (state.view === 'sim') recheckGate();
   }
 
   function expProgress(key) {
@@ -247,27 +263,14 @@
     return out;
   }
 
-  function applyPreset(preset) {
-    if (!preset) return 0;
-    var n = 0;
-    preset.split('&').forEach(function (pair) {
-      if (!pair) return;
-      var i = pair.indexOf('=');
-      if (i < 0) return;
-      var k = decodeURIComponent(pair.slice(0, i));
-      var v = decodeURIComponent(pair.slice(i + 1));
-      if (state.vals[k] === undefined) return;
-      var num = Number(v);
-      state.vals[k] = (v !== '' && isFinite(num)) ? num : v;
-      n++;
-    });
-    syncControls();
-    return n;
-  }
+  /* 参数一律由学生自己在参数面板里拖动设置：前端不再提供「一键套用本步参数 / 恢复默认」，
+     引导里的 preset 只用于展示「参数变更」清单（见 paintGuide），绝不写回控件。 */
 
   /* ---------------- 顶栏 / 视图 ---------------- */
 
-  function setView(view) {
+  function setView(view, force) {
+    /* M2-5：仿真台是受控视图——没登录、没做完随堂测验一律先走门禁 */
+    if (view === 'sim' && !force && !gate.allow) { enterSim(); return; }
     state.view = view;
     document.body.dataset.view = view;
     document.querySelectorAll('.view').forEach(function (v) {
@@ -447,6 +450,7 @@
 
   /* 讲义正文/侧栏要在一屏内放下：内容偏多时按比例微缩（不裁切、不出滚动条） */
   var docFitTimer = 0;
+  var docFontWait = false;
   /* 通用「装不下就整体微缩」：用于仿真台参数面板与引导正文，避免内部滚动/裁切 */
   function fitScroll(sel, minZ) {
     var el = document.querySelector(sel);
@@ -519,6 +523,12 @@
       fitDocCols();
       fitBox('.doc-side');
     }, 240);
+    /* 字体（等宽/数学字体）没到位时换行位置不同，同一份讲义两次加载的缩放会差几个百分点。
+       字体一就绪再收敛一次，缩放才能确定下来——否则回归基线会来回抖。 */
+    if (document.fonts && document.fonts.status !== 'loaded' && !docFontWait) {
+      docFontWait = true;
+      document.fonts.ready.then(function () { docFontWait = false; fitDocMain(); });
+    }
   }
 
   /* 讲义正文最大放大倍数：屏幕越大越允许放大，避免 1920/2560 上正文仍是 11px 小字 */
@@ -709,7 +719,9 @@
   }
   var drain = false;
 
-  function compute() {
+  function compute() { computeInner(true); }
+
+  function computeInner(allowRetry) {
     var seq = ++state.seq;
     state.loading = true;
     setStatus('computing');
@@ -736,6 +748,12 @@
       .catch(function (e) {
         if (seq !== state.seq) return;
         state.loading = false;
+        /* 内核每次响应都带 Connection: close，浏览器偶发拿到空响应（Failed to fetch）；
+           网络级失败先静默重试一次，别让刚进仿真台就误报「内核未连接」 */
+        if (allowRetry) {
+          setTimeout(function () { if (seq === state.seq) computeInner(false); }, 350);
+          return;
+        }
         state.error = '无法连接仓颉内核：' + (e && e.message ? e.message : e);
         setStatus('offline');
         paintSimError();
@@ -817,12 +835,7 @@
     fitSimPanels();
     setTimeout(fitSimPanels, 140);
 
-    // 深链（?page=sim&step=n）：首次拿到引导数据后自动套用该步参数
-    if (state.pendingStep && d.guide && d.guide.steps[state.step]) {
-      state.pendingStep = false;
-      var stepObj = d.guide.steps[state.step];
-      if (stepObj.preset) { applyPreset(stepObj.preset); compute(); }
-    }
+    // 深链（?page=sim&step=n）只定位到该步的引导，参数由学生自己设置
   }
 
   function mainStyle(list) {
@@ -989,12 +1002,7 @@
     if (state.view !== 'sim') setView('sim');
     patchProgress(state.key, { step: i });
     paintGuide(state.data.guide);
-    var s = steps[i];
-    if (s.preset) {
-      applyPreset(s.preset);
-      compute();
-      toast('已按第 ' + (i + 1) + ' 步参数重算');
-    }
+    /* 切步只换引导，不动参数：本步要改哪些参数由「参数变更」清单提示，学生自己拖 */
   }
 
   /* M1-4 课中检查点：标记完成前先问内核，判据不达标就拦下并记一次失败 */
@@ -1169,14 +1177,24 @@
 
   function selectExp(key, view) {
     if (!key) return;
+    var prevKey = state.key;
     state.key = key;
     state.vals = defaultsOf(key);
     var p = expProgress(key);
     state.step = Math.min(p.step || 0, (lab(key).stepCount || 1) - 1);
     paintNav();
     buildControls();
+    if (key !== prevKey) {
+      /* M2-5：门禁按实验各算各的——换实验要重新核验，不能带走上一个实验的解锁状态 */
+      gate.allow = false;
+      gate.checked = false;
+      gate.done = 0;
+      gate.total = 0;
+      paintGateLock();
+    }
     if (view) setView(view);
     compute();
+    if (key !== prevKey) checkGate();   // 换实验后刷新「锁」标记（不阻塞视图切换）
     if (view !== 'sim') {
       // 讲义页也依赖 payload（guide）
       state.data = null;
@@ -1195,31 +1213,17 @@
     document.querySelectorAll('.tab').forEach(function (t) {
       t.onclick = function () { setView(t.dataset.view); };
     });
-    $('btnHeroSim').onclick = function () { setView('sim'); };
+    $('btnHeroSim').onclick = function () { enterSim(); };
     if ($('btnHeroDoc')) $('btnHeroDoc').onclick = function () { setView('doc'); };
-    if ($('btnDocSim')) $('btnDocSim').onclick = function () { gotoStep(expProgress(state.key).step || 0); };
-    if ($('btnDocSim2')) $('btnDocSim2').onclick = function () { gotoStep(expProgress(state.key).step || 0); };
+    if ($('btnDocSim')) $('btnDocSim').onclick = function () { enterSim(expProgress(state.key).step || 0); };
+    if ($('btnDocSim2')) $('btnDocSim2').onclick = function () { enterSim(expProgress(state.key).step || 0); };
     $('btnSimDoc').onclick = function () { setView('doc'); };
     $('btnDocPrev').onclick = function () { selectExp(LABS[(idxOf(state.key) + LABS.length - 1) % LABS.length].key, 'doc'); };
     $('btnDocNext').onclick = function () { selectExp(LABS[(idxOf(state.key) + 1) % LABS.length].key, 'doc'); };
 
     $('btnPrev').onclick = function () { gotoStep(state.step - 1); };
     $('btnNext').onclick = function () { gotoStep(state.step + 1); };
-    $('btnApply').onclick = function () {
-      var s = state.data && state.data.guide ? state.data.guide.steps[state.step] : null;
-      if (!s || !s.preset) { toast('本步无需改参数'); return; }
-      applyPreset(s.preset);
-      compute();
-      toast('已应用第 ' + (state.step + 1) + ' 步参数');
-    };
     $('btnDone').onclick = markDone;
-    $('btnReset').onclick = function () {
-      state.vals = defaultsOfReset(state.key);
-      syncControls();
-      buildControls();
-      compute();
-      toast('已恢复默认参数');
-    };
 
     $('btnResetMain').onclick = function () { Charts.resetZoom($('mainChart')); };
     $('btnResetSub').onclick = function () { Charts.resetZoom($('subChart')); };
@@ -1272,12 +1276,6 @@
     });
     fitRail();
     setTimeout(fitRail, 260);
-  }
-
-  function defaultsOfReset(key) {
-    var out = {};
-    lab(key).ctl.forEach(function (c) { out[c.k] = c.def; });
-    return out;
   }
 
   function showHelp(on) {
@@ -1407,11 +1405,19 @@
 
   /* ---------------- 随堂测验（M2-1）：/quiz 取题 → 内核判分 ---------------- */
 
-  var quizState = { exp: '', items: [], done: {} };
+  var quizState = { exp: '', items: [], done: {}, gate: false };
+
+  function whoTag() {
+    var w = who();
+    return w ? w.cls + '.' + w.sid : 'local';
+  }
 
   function quizKey(exp) {
-    var w = who();
-    return 'sigsyslab.quiz.' + (w ? w.cls + '.' + w.sid : 'local') + '.' + exp;
+    return 'sigsyslab.quiz.' + whoTag() + '.' + exp;
+  }
+
+  function quizTotalKey(exp) {
+    return 'sigsyslab.quiztotal.' + whoTag() + '.' + exp;
   }
 
   function loadQuizProgress(exp) {
@@ -1426,30 +1432,86 @@
     paintQuizBadge();
   }
 
-  function paintQuizBadge() {
+  function quizCount() {
     var n = 0;
     for (var k in quizState.done) {
       if (Object.prototype.hasOwnProperty.call(quizState.done, k) && quizState.done[k]) n += 1;
     }
-    if ($('quizBadge')) $('quizBadge').textContent = n;
+    return n;
+  }
+
+  // 内核未连时用本地记录兜底：题量在上次取题时记下来，读不到就按 3 题算
+  function localQuizDone(exp) {
+    var raw = null;
+    try { raw = localStorage.getItem(quizKey(exp)); } catch (e) { raw = null; }
+    var done = {};
+    try { done = raw ? JSON.parse(raw) : {}; } catch (e) { done = {}; }
+    var n = 0;
+    for (var k in done) {
+      if (Object.prototype.hasOwnProperty.call(done, k) && done[k]) n += 1;
+    }
+    return n;
+  }
+
+  function localQuizTotal(exp) {
+    var raw = null;
+    try { raw = localStorage.getItem(quizTotalKey(exp)); } catch (e) { raw = null; }
+    var n = raw ? parseInt(raw, 10) : 0;
+    return (isFinite(n) && n > 0) ? n : 3;
+  }
+
+  function saveQuizTotal(exp, n) {
+    if (!exp || !n) return;
+    try { localStorage.setItem(quizTotalKey(exp), String(n)); } catch (e) { /* 忽略 */ }
+  }
+
+  function paintQuizBadge() {
+    if ($('quizBadge')) $('quizBadge').textContent = quizCount();
     if ($('quizTotal')) $('quizTotal').textContent = quizState.items.length || 3;
   }
 
-  function openQuiz() {
-    if (!who()) { showWho(false); return; }
+  function openQuiz(gateMode) {
+    if (!who()) { showWho(true, 'gate'); return; }
+    quizState.gate = !!gateMode;
     $('quizModal').hidden = false;
+    paintQuizMode();
     loadQuizProgress(state.key);
     fetch('/quiz?exp=' + encodeURIComponent(state.key), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         quizState.exp = state.key;
         quizState.items = (j && j.items) || [];
+        saveQuizTotal(quizState.exp, quizState.items.length);
+        if (!gate.total) gate.total = quizState.items.length;
         paintQuizBadge();
         paintQuiz();
+        paintQuizMode();
       })
       .catch(function () {
         $('quizList').innerHTML = '<p class="body-text">读不到题库：请确认服务在运行（/quiz 由仓颉内核提供）。</p>';
       });
+  }
+
+  // 门禁模式：标题、进度条都改成「必须完成」，关闭 / 重做按钮隐藏，露出「进入仿真台」
+  function paintQuizMode() {
+    var on = !!quizState.gate;
+    var card = $('quizModal') ? $('quizModal').querySelector('.modal') : null;
+    if (card) card.classList.toggle('gate', on);
+    if ($('quizTitle')) $('quizTitle').textContent = on ? '随堂测验 · 进入仿真台前必须完成' : '随堂测验 · 内核判分';
+    if ($('quizSub')) $('quizSub').textContent = on
+      ? '答对全部题目才解锁仿真台；判分与解析由仓颉内核给出'
+      : '作答后由仓颉内核判分，答对计入总分（20 分）';
+    if ($('quizGate')) $('quizGate').hidden = !on;
+    if ($('btnCloseQuiz')) $('btnCloseQuiz').hidden = on;
+    if ($('btnQuizClose2')) $('btnQuizClose2').hidden = on;
+    if ($('btnQuizAgain')) $('btnQuizAgain').hidden = on;
+    if ($('btnQuizEnter')) $('btnQuizEnter').hidden = !on;
+    if ($('quizFoot')) {
+      $('quizFoot').textContent = on
+        ? '全部答对后才能进入仿真台；答错可重答同一题'
+        : '同题可重答，取最高一次计分';
+    }
+    paintGateLock();
   }
 
   function paintQuiz() {
@@ -1525,20 +1587,152 @@
       quizState.done[qid] = j.score > 0 ? 1 : (quizState.done[qid] || 0);
       saveQuizProgress();
       markQuiz(qid, j.correct, j.explain);
-      toast(j.correct ? 'Q' + qid + ' 答对 +1' : 'Q' + qid + ' 未答对，看看解析再试');
+      /* 门禁模式：答对全部题目即解锁仿真台（结论与内核 /gate 一致） */
+      var unlocked = false;
+      if (quizState.gate && quizState.exp === state.key && who()) {
+        gate.total = quizState.items.length || gate.total;
+        gate.done = quizCount();
+        gate.allow = gate.done >= gate.total;
+        paintGateLock();
+        unlocked = gate.allow;
+      }
+      if (unlocked) {
+        toast('随堂测验全部答对，仿真台已解锁');
+      } else {
+        toast(j.correct ? 'Q' + qid + ' 答对 +1' : 'Q' + qid + ' 未答对，看看解析再试');
+      }
     }).catch(function () { toast('提交失败：服务未连接'); });
   }
 
   function bindQuiz() {
     if (!$('btnQuiz')) return;
-    $('btnQuiz').onclick = openQuiz;
-    if ($('btnCloseQuiz')) $('btnCloseQuiz').onclick = function () { $('quizModal').hidden = true; };
-    if ($('btnQuizClose2')) $('btnQuizClose2').onclick = function () { $('quizModal').hidden = true; };
+    $('btnQuiz').onclick = function () { openQuiz(false); };
+    if ($('btnCloseQuiz')) $('btnCloseQuiz').onclick = function () {
+      if (quizState.gate) return;      // 门禁模式必须做完才能关
+      $('quizModal').hidden = true;
+      quizState.gate = false;
+    };
+    if ($('btnQuizClose2')) $('btnQuizClose2').onclick = function () {
+      if (quizState.gate) return;
+      $('quizModal').hidden = true;
+      quizState.gate = false;
+    };
     if ($('btnQuizAgain')) $('btnQuizAgain').onclick = function () {
+      if (quizState.gate) return;
       quizState.done = {};
       saveQuizProgress();
       paintQuiz();
     };
+    if ($('btnQuizEnter')) $('btnQuizEnter').onclick = function () {
+      $('quizModal').hidden = true;
+      quizState.gate = false;
+      enterSim();                      // 再问一次内核，以服务端记录为准
+    };
+  }
+
+  /* ---------------- 入口门禁（M2-5）：先登录、再完成随堂测验，才进仿真台 ---------------- */
+  //   结论以服务端 /gate 为准（换成别的浏览器 / 清了缓存也依然有效）；
+  //   内核未连时退回本地进度，并如实标注「未自动核验」，不假装放行也不假装拦截。
+
+  var gate = {
+    allow: false, logged: false, teacher: false, offline: false,
+    total: 0, done: 0, missing: [],
+    checked: false, busy: false, whoMode: false, pendingStep: null
+  };
+
+  function gateQuery() {
+    var w = who();
+    var q = '?exp=' + encodeURIComponent(state.key);
+    if (w) {
+      q += '&class=' + encodeURIComponent(w.cls) + '&sid=' + encodeURIComponent(w.sid);
+    }
+    if (state.teacher.token) q += '&token=' + encodeURIComponent(state.teacher.token);
+    return q;
+  }
+
+  function checkGate() {
+    var w = who();
+    return fetch('/gate' + gateQuery(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || j.ok === false) throw new Error('gate 返回失败');
+        gate.checked = true;
+        gate.offline = false;
+        gate.logged = !!w;
+        gate.teacher = !!j.teacher;
+        gate.total = j.total || 0;
+        gate.done = j.done || 0;
+        gate.missing = j.missing || [];
+        gate.allow = !!j.allow;
+        paintGateLock();
+        return gate;
+      })
+      .catch(function () {
+        gate.checked = true;
+        gate.offline = true;
+        gate.teacher = false;
+        gate.logged = !!w;
+        gate.total = localQuizTotal(state.key);
+        gate.done = w ? localQuizDone(state.key) : 0;
+        gate.missing = [];
+        gate.allow = !!w && gate.total > 0 && gate.done >= gate.total;
+        paintGateLock();
+        return gate;
+      });
+  }
+
+  function paintGateLock() {
+    var on = $('tabLock');
+    if (on) on.hidden = gate.allow;
+    var tab = document.querySelector('.tab[data-view="sim"]');
+    if (tab) {
+      tab.classList.toggle('locked', !gate.allow);
+      tab.title = gate.allow
+        ? '进入仿真台'
+        : (gate.logged ? '先完成本实验的随堂测验才能进入' : '先登录（班级 / 学号 / 姓名）才能进入');
+    }
+    var total = gate.total || quizState.items.length || 3;
+    if ($('quizGateDone')) $('quizGateDone').textContent = String(gate.done || 0);
+    if ($('quizGateTotal')) $('quizGateTotal').textContent = String(total);
+    var enter = $('btnQuizEnter');
+    if (enter) enter.disabled = !gate.allow;
+  }
+
+  // 所有「去仿真台」的入口（顶栏页签、总览按钮、讲义页按钮、深链）都走这里
+  function enterSim(step) {
+    if (typeof step === 'number' && isFinite(step)) gate.pendingStep = Math.max(0, step);
+    if (gate.busy) return;
+    gate.busy = true;
+    checkGate().then(function () {
+      gate.busy = false;
+      if (gate.allow) { commitSimEntry(); return; }
+      if (!gate.logged) { showWho(true, 'gate'); return; }
+      openQuiz(true);
+    });
+  }
+
+  function commitSimEntry() {
+    var s = gate.pendingStep;
+    gate.pendingStep = null;
+    if (gate.offline) toast('内核未连接：门禁按本地记录核对放行');
+    if (typeof s === 'number') {
+      if (state.data && state.data.guide) { gotoStep(s); return; }
+      state.step = s;
+      setView('sim', true);
+      scheduleCompute();
+      return;
+    }
+    setView('sim', true);
+  }
+
+  // 身份被改过：重新核验，不通过就退出仿真台，避免沿用上一个人的解锁状态
+  function recheckGate() {
+    checkGate().then(function () {
+      if (state.view === 'sim' && !gate.allow) {
+        setView('doc', true);
+        toast('身份已更新：完成该学号的随堂测验后才能进入仿真台');
+      }
+    });
   }
 
   function exportJson() {    if (!state.data) { toast('还没有可导出的结果'); return; }
@@ -1862,16 +2056,24 @@
     bind();
     bindTeacher();
     bindQuiz();
-    setView(view);
+    paintGateLock();               // 未核验前先按「锁定」显示，核验通过后自动解锁
+    if (view === 'sim') {
+      /* M2-5：仿真台不直接打开——先登录、再做随堂测验，通过了才真正切过去 */
+      enterSim(isFinite(stepQ) ? Math.max(0, stepQ - 1) : null);
+    } else {
+      setView(view);
+      checkGate();                 // 只用于刷新页签上的「锁」标记
+    }
 
-    if (view !== 'teacher' && !who()) {
-      showWho(false);            // 首次进入先登记班级 / 学号 / 姓名（M1-2）；教师看板不要求登记
-    } else if (view !== 'teacher' && !localStorage.getItem('sigsyslab.helpSeen') && !location.search) {
-      showHelp(true);
+    if (view !== 'teacher') {
+      if (!who() && view !== 'sim') {
+        showWho(false);            // 首次进入先登记班级 / 学号 / 姓名（M1-2）；仿真台的登录交给门禁
+      } else if (who() && !localStorage.getItem('sigsyslab.helpSeen') && !location.search) {
+        showHelp(true);
+      }
     }
 
     compute();
-    if (view === 'sim' && isFinite(stepQ)) state.pendingStep = true;
 
     loadCatalog();
 

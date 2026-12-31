@@ -138,8 +138,11 @@ public func normalizeTo(a: Array<Float64>, peak: Float64): Array<Float64> {
 }
 
 // 确定性伪随机（线性同余），保证实验可复现
+//   状态先折回 [0, 2147483646]：学号可能是 12 位（如 202308343988），
+//   直接相乘会 Int64 溢出，整条 /api 连接被异常打断（浏览器只看到 Failed to fetch）。
 public func lcgNext(state: Int64): Int64 {
-    return (1103515245 * state + 12345) % 2147483647
+    let s = ((state % 2147483647) + 2147483647) % 2147483647
+    return (1103515245 * s + 12345) % 2147483647
 }
 
 public func uniformNoise(n: Int64, seed: Int64): Array<Float64> {

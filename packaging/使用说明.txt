@@ -12,8 +12,13 @@ SigSysLab v@VERSION@（预发布）—— 信号与系统虚拟仿真实验平�
   3. 本机地址：http://127.0.0.1:8771/  （端口被占用时，改 启动.bat 里的 PORT）
   4. 学生机访问（同一局域网）：双击「启动.bat /netinfo」，或看启动时打印的那行
      「学生访问 http://192.168.x.x:8771/」，学生在自己电脑的浏览器里打开它即可。
+     学生按「登录（班级/学号/姓名）→ 随堂测验 → 仿真台」的顺序进入：随堂测验全部答对之前，
+     仿真台页签带「锁」，点不进去（判定由内核按记录给出，换浏览器也不影响）。进去以后按右侧
+     「实验引导」逐步做完：每步「参数变更」清单里列的是本步要用的参数，需在左侧参数面板里
+     自己动手拖到位（平台不提供一键套用，也没有「恢复默认」）。
      地址不对（多网卡 / 虚拟机网卡）时，先在 cmd 里 set SIGSYSLAB_LAN=192.168.x.x 再启动。
-  5. 教师看板：http://127.0.0.1:8771/?page=teacher&token=teacher
+  5. 教师看板：双击「教师看板.bat」直接进教师面板（服务没起会自动起；缺省落到第一个有
+     记录的班级，可用 /class 班级 /exp 实验 预选）；等价地址 http://127.0.0.1:8771/?page=teacher&token=teacher
      口令缺省 teacher；要改就在启动前 set SIGSYSLAB_TOKEN=你的口令（学生端不需要口令）。
   6. 退出全屏：Win+D 返回桌面；Alt+Tab 切换窗口；停止服务：任务管理器结束 SigSysLab.exe。
 
@@ -33,7 +38,8 @@ SigSysLab v@VERSION@（预发布）—— 信号与系统虚拟仿真实验平�
   SigSysLab.exe            主程序（仓颉内核 + 内嵌前端，单文件即可跑页面）
   libcangjie-runtime.dll   仓颉运行时（必须与 exe 同目录）
   libboundscheck.dll       越界检查运行时（必须与 exe 同目录）
-  启动.bat                 一键启动脚本（纯 ASCII，可 /tab /window /nobrowser /netinfo /probe）
+  启动.bat                 一键启动脚本（纯 ASCII，可 /tab /window /full /nobrowser /netinfo /probe）
+  教师看板.bat             一键进教师面板（纯 ASCII，自动起服务；/class /exp /token /port /start /url）
   templates/*.sigpkg       9 份报告模板容器（token 化后的 docx，运行期由内核填数据并重打包）
   LICENSE                  MIT
 
@@ -55,6 +61,7 @@ SigSysLab v@VERSION@（预发布）—— 信号与系统虚拟仿真实验平�
   GET  /board?token=            教师看板 JSON        GET  /export.csv?token= 全班 CSV
   GET  /report?token=&sid=      个人报告 docx        GET  /archive.zip?token= 全班归档 zip
   GET  /netinfo                 局域网访问地址
+  GET  /gate?exp=&class=&sid=   入口门禁：登录是否齐全、随堂测验答对进度、能否进仿真台
 
 六、自检与压测
   SigSysLab.exe selftest        36 项数值/接口自检（含判据、题库、评分、ZIP、报告、压测口径）

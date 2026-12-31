@@ -26,7 +26,7 @@ if (-not $UpdateBaseline -and -not (Test-Path $Baseline)) {
 $exps = @('signal', 'convolution', 'fourier', 'gibbs', 'filter', 'sampling', 'modulation', 'transform', 'state')
 $states = @(@{ name = 'home'; url = "${baseUrl}?page=home&exp=gibbs" })
 foreach ($e in $exps) { $states += @{ name = "doc-$e"; url = "${baseUrl}?page=doc&exp=$e" } }
-foreach ($e in $exps) { $states += @{ name = "sim-$e"; url = "${baseUrl}?page=sim&exp=$e&step=1" } }
+foreach ($e in $exps) { $states += @{ name = "sim-$e"; url = "${baseUrl}?page=sim&exp=$e&step=1&token=teacher" } }
 $cls = [Uri]::EscapeDataString('信号2301')
 $states += @{ name = 'teacher'; url = "${baseUrl}?page=teacher&token=teacher&class=$cls&exp=gibbs" }
 if ($Only -ne '') {
@@ -157,6 +157,17 @@ function Open-State([string]$url) {
   # 等字体就绪：公式块用等宽/数学字体，字体未加载完时换行位置不同（实测 doc-signal 的
   # 核心公式会在 2 行/3 行之间跳，拖动整页文本重排，比对差异 9%~12%）
   Invoke-Cdp "Runtime.evaluate" @{ expression = "document.fonts.ready.then(function(){return 'fonts-ok';})"; awaitPromise = $true; returnByValue = $true } | Out-Null
+  # 门禁（M2-5）让 ?page=sim 先过一道 /gate 再切视图：等视图真正到位再量几何，
+  # 否则可能量到还没切过去的「总览」，几何断言与截图都会拍错页
+  $want = ''
+  if ($url -match 'page=([a-z]+)') { $want = $Matches[1] }
+  if ($want -ne '') {
+    for ($i = 0; $i -lt 10; $i++) {
+      $cur = (Invoke-Cdp "Runtime.evaluate" @{ expression = "document.body.dataset.view||''"; returnByValue = $true }).result.result.value
+      if ($cur -eq $want) { break }
+      Start-Sleep -Milliseconds 200
+    }
+  }
   Start-Sleep -Milliseconds 150
 }
 
